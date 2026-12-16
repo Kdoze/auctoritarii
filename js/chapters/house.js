@@ -167,7 +167,7 @@ export function ruleNote(L, text, x, y, z, ry, opts = {}) {
   for (const w of words) { if ((cur + ' ' + w).length > 14) { lines.push(cur.trim()); cur = w; } else cur += ' ' + w; }
   lines.push(cur.trim());
   const mesh = B.plane(0.2, 0.16, B.mat(0xffffff, textTexture(lines, { w: 100, h: 80, size: 15, bg: opts.bg || '#e9e2c8' }), { side: THREE.DoubleSide }), x, y, z, ry);
-  if (opts.flat) { mesh.rotation.set(-Math.PI / 2, 0, opts.tilt || 0); } else if (opts.tilt) mesh.rotation.z = opts.tilt;
+  if (opts.flat) { mesh.rotation.set(-Math.PI / 2, 0, opts.tilt || 0); } else { if (opts.tilt) mesh.rotation.z = opts.tilt; mesh.userData.wallMount = true; }
   L.add(mesh);
   L.interact(mesh, { label: 'Ler o bilhete', range: 2.4, onUse: () => (opts.onRead ? opts.onRead() : L.doc({ type: 'note', html: `<div>${text}</div>` })) });
   return mesh;

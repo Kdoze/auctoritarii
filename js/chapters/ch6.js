@@ -84,7 +84,14 @@ export default class Chapter6 extends Level {
       this.audio.tapeClunk(pos);
       this.hiss.set(0.004, 0.5);
       if (this.step === 2) await this.say('…', { kind: 'narr', dur: 1.5 });
-      if (this.step === 3) await this.say('Eu ainda espero por isso.', { kind: 'cond' });
+      if (this.step === 3) {
+        await this.say('Eu ainda espero por isso.', { kind: 'cond' });
+        // a quieter one: not panic, the old weight in the chest
+        await this.attack({
+          peak: 0.55, rise: 3, hold: 4, fall: 7, rate: 0.7, max: 4, intensity: 2, caption: '[um aperto no peito]',
+          lines: ['Nunca foi suficiente.', 'Talvez se eu tivesse…', 'Mais uma nota. Mais um sorriso.', 'Eu tentei.', 'Ainda não.'],
+        });
+      }
       this.step++;
       if (this.step === 5) await this.say('A última fita está em branco.', { kind: 'narr' });
       await this.wait(0.8);

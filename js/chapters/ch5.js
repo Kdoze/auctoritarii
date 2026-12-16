@@ -7,13 +7,13 @@ import { nudge } from '../core/state.js';
 import { buildHouse, emptyFrame } from './house.js';
 
 const WORDS = [
-  ['Filho', 'Filho. Como se fosse um cargo.'],
-  ['Obediente', 'Obediente. Eu era elogiado quando desaparecia.'],
-  ['Ingrato', 'Ingrato. Toda vez que eu queria alguma coisa.'],
+  ['Filha', 'Filha. Como se fosse um cargo.'],
+  ['Obediente', 'Obediente. Eu era elogiada quando desaparecia.'],
+  ['Ingrata', 'Ingrata. Toda vez que eu queria alguma coisa.'],
   ['Responsável', 'Responsável. Pelo humor de todo mundo.'],
   ['Decepção', 'Decepção. Eu acreditei nessa por muito tempo.'],
   ['Orgulho', 'Orgulho. Essa eu quis tanto…', '…mas ela também não era minha.'],
-  ['Problemático', 'Problemático. Porque eu tinha problemas.'],
+  ['Problemática', 'Problemática. Porque eu tinha problemas.'],
   ['Exemplo', 'Exemplo. Para os outros. Nunca para mim.', 'Até o elogio era uma jaula.'],
   ['Egoísta', 'Egoísta. Sempre que eu dizia não.'],
 ];
@@ -90,8 +90,12 @@ export default class Chapter5 extends Level {
     this.thoughts.setIdle(null);
     this.player.canMove = false;
     await this.look({ x: 0, y: 1.6, z: -7.9 }, 1.5);
-    this.anx.spike(0.3);
     await this.say('Eu não consigo ver o meu rosto.', { kind: 'narr' });
+    // the words are louder than the face
+    await this.attack({
+      peak: 0.72, rise: 2, hold: 5, fall: 6, rate: 1.1, max: 5, caption: '[o coração dispara]',
+      lines: ['Filha.', 'Ingrata.', 'Decepção.', 'Egoísta.', 'Problemática.', 'Exemplo.', 'Obediente.', 'Responsável.'],
+    });
     await this.say('Só palavras.', { kind: 'narr' });
     this.player.canMove = true;
     this.objective('Apague as palavras.');

@@ -58,8 +58,12 @@ class Game {
   }
 
   get modal() { return this.modalCount > 0; }
-  pushModal() { this.modalCount++; this.input.releaseLock(); this.input.resetTransient(); this.ui.prompt(null); }
-  popModal() { this.modalCount = Math.max(0, this.modalCount - 1); this.modalClosedAt = performance.now(); if (!this.modal && this.state === 'playing') this.relock(); }
+  pushModal() { this.modalCount++; document.body.classList.add('modal'); this.input.releaseLock(); this.input.resetTransient(); this.ui.prompt(null); }
+  popModal() {
+    this.modalCount = Math.max(0, this.modalCount - 1); this.modalClosedAt = performance.now();
+    if (!this.modal) document.body.classList.remove('modal');
+    if (!this.modal && this.state === 'playing') this.relock();
+  }
   relock() { if (!this.input.touch && !this.input.noLock && !this.input.locked) this.input.requestLock(); }
 
   boot() {
@@ -100,7 +104,7 @@ class Game {
     this.audio.setMood({ drone: 0, tape: 0, piano: 0, melody: 0, hope: 0, warm: 0 }, 1); this.audio.warmDetune = 0;
     this.renderer.tint.set(1, 1, 1); this.renderer.bright = 1; this.renderer.clarity = 0;
     this.player.fovOffset = 0; this.player.roll = 0;
-    this.modalCount = 0;
+    this.modalCount = 0; document.body.classList.remove('modal');
   }
 
   async startChapter(i, { title = true } = {}) {
@@ -124,6 +128,7 @@ class Game {
     this.level = level;
     this.scene.add(level.root);
     level.build();
+    level.mountToWalls();
     this.state = 'playing';
     this.ui.vhs(true); this.ui.flashPlay();
     const hint = document.getElementById('rotate-hint');
@@ -193,6 +198,7 @@ class Game {
       let o = h.object, vis = true;
       while (o) { if (!o.visible) { vis = false; break; } o = o.parent; }
       if (!vis || h.object.userData.noRay) continue;
+      if (h.object.userData.hitbox) { const hi = h.object.userData.interact; if (!hi || !hi.enabled || h.distance > hi.range) continue; }
       o = h.object;
       while (o) {
         const it = o.userData.interact;

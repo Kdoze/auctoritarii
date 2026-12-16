@@ -104,8 +104,8 @@ export default class Chapter2 extends Level {
   }
 
   async readMessages() {
-    const phoneHtml = (bubbles) => `<div class="hdr">Rafa · online</div>${bubbles.map(([me, txt, meta]) => `<div class="bubble ${me ? 'me' : ''}">${txt}${meta ? `<div class="meta">${meta}</div>` : ''}</div>`).join('')}`;
-    const log = [[false, 'e aí, sumido! tudo bem? 👀']];
+    const phoneHtml = (bubbles) => `<div class="hdr">Bia · online</div>${bubbles.map(([me, txt, meta]) => `<div class="bubble ${me ? 'me' : ''}">${txt}${meta ? `<div class="meta">${meta}</div>` : ''}</div>`).join('')}`;
+    const log = [[false, 'e aí, sumida! tudo bem? 👀']];
     await this.doc({ type: 'phone', html: phoneHtml(log), actions: [{ t: 'Responder' }] });
     const r = await this.choice('Responder:', [{ t: '“Tudo ótimo!”' }, { t: '“Mais ou menos, na real.”' }, { t: '“Desculpa a demora pra responder…”' }]);
     const replies = ['Tudo ótimo!', 'Mais ou menos, na real.', 'Desculpa a demora pra responder…'];
@@ -126,7 +126,7 @@ export default class Chapter2 extends Level {
     } else if (c === 1) {
       nudge('approval', 2);
       await this.say('Ver com quem?', { kind: 'narr' });
-      await this.say('Eu já sou adulto. Por que ainda preciso perguntar?', { kind: 'narr' });
+      await this.say('Eu já sou adulta. Por que ainda preciso perguntar?', { kind: 'narr' });
     } else {
       nudge('approval', 2); nudge('guilt', 1);
       await this.say('É mais fácil assim. Ninguém fica bravo.', { kind: 'cond' });
@@ -154,11 +154,12 @@ export default class Chapter2 extends Level {
     await this.wait(3);
     this.audio.keys({ x: 0, y: 1.0, z: 4.1 });
     this.sfx('[chaves na fechadura]', 3);
-    this.anx.spike(0.55);
-    const st = this.thoughts.storm(['Chegaram.', 'O que eu deixei fora do lugar?', 'A geladeira aberta.', 'Eles vão perguntar aonde eu vou.', 'Finge que está fazendo alguma coisa.'], { rate: 1.1, intensity: 2, max: 4 });
-    await this.wait(5);
-    st.stop();
-    await this.wait(2);
+    this.attack({
+      peak: 0.8, rise: 1.2, hold: 4.5, fall: 6.5, rate: 1.3, max: 5, caption: null,
+      lines: ['Chegaram.', 'O que eu deixei fora do lugar?', 'A geladeira aberta.', 'Eles vão perguntar aonde eu vou.', 'Finge que está fazendo alguma coisa.', 'Guarda o celular.', 'Rápido.'],
+    });
+    await this.wait(6.5);
+    this.calmStorm();
     this.sfx('[silêncio]', 2);
     await this.say('…não era ninguém.', { kind: 'narr' });
     await this.say('Só o vizinho.', { kind: 'narr' });
@@ -214,7 +215,7 @@ export default class Chapter2 extends Level {
       await this.say('Ninguém atende.', { kind: 'narr' });
     } else if (c === 1) {
       this.search.add('msg');
-      await this.doc({ type: 'phone', html: '<div class="hdr">Mãe</div><div class="bubble me">Posso sair hoje à noite? Volto cedo.<div class="meta">enviada ✓</div></div>' });
+      await this.doc({ type: 'phone', html: '<div class="hdr">Casa</div><div class="bubble me">Posso sair hoje à noite? Volto cedo.<div class="meta">enviada ✓</div></div>' });
       await this.wait(2);
       await this.say('Enviada.', { kind: 'narr' });
       await this.say('Não lida.', { kind: 'narr' });

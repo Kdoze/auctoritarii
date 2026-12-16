@@ -323,10 +323,12 @@ export function tvStand(c = '#3a2a1e') {
 /** Picture frame on a wall. Normal faces +z of the group. */
 export function frame(photoKind = 0, w = 0.32, h = 0.24) {
   const g = new THREE.Group();
-  g.add(box(w + 0.05, h + 0.05, 0.02, mat(0x2e241c), 0, -(h + 0.05) / 2, 0));
-  const ph = plane(w, h, mat(0xffffff, photoTexture(photoKind)), 0, 0, 0.011);
+  // back of the frame sits on the wall (z = 0); the photo is clearly in front of the wood
+  g.add(box(w + 0.05, h + 0.05, 0.024, mat(0x2e241c), 0, -(h + 0.05) / 2, 0.012));
+  const ph = plane(w, h, mat(0xffffff, photoTexture(photoKind)), 0, 0, 0.03);
   g.add(ph);
   g.userData.photo = ph;
+  g.userData.wallMount = true;
   return g;
 }
 
@@ -334,12 +336,14 @@ export function frame(photoKind = 0, w = 0.32, h = 0.24) {
 export function windowPane(kind = 'night', w = 0.9, h = 1.1) {
   const g = new THREE.Group();
   const fm = mat(0xd0ccc0);
-  const glass = plane(w, h, basic(0xffffff, windowTexture(kind)), 0, h / 2, 0.0);
+  // the view sits a little in front of the wall, framed by a deeper casing
+  const glass = plane(w, h, basic(0xffffff, windowTexture(kind)), 0, h / 2, 0.014);
   g.add(glass);
-  g.add(box(w + 0.1, 0.06, 0.08, fm, 0, -0.03, 0), box(w + 0.1, 0.06, 0.08, fm, 0, h - 0.03, 0));
-  g.add(box(0.06, h, 0.08, fm, -w / 2 - 0.02, 0, 0), box(0.06, h, 0.08, fm, w / 2 + 0.02, 0, 0), box(0.04, h, 0.06, fm, 0, 0, 0));
-  g.add(box(w + 0.2, 0.04, 0.16, fm, 0, -0.06, 0.05));
+  g.add(box(w + 0.1, 0.06, 0.08, fm, 0, -0.03, 0.04), box(w + 0.1, 0.06, 0.08, fm, 0, h - 0.03, 0.04));
+  g.add(box(0.06, h, 0.08, fm, -w / 2 - 0.02, 0, 0.04), box(0.06, h, 0.08, fm, w / 2 + 0.02, 0, 0.04), box(0.04, h, 0.05, fm, 0, 0, 0.04));
+  g.add(box(w + 0.2, 0.04, 0.16, fm, 0, -0.06, 0.08));
   g.userData.glass = glass;
+  g.userData.wallMount = true;
   return g;
 }
 
@@ -355,15 +359,16 @@ export function curtain(color = '#6a5a6a', w = 0.55, h = 1.4) {
 export function wallClock() {
   const g = new THREE.Group();
   g.add(cyl(0.17, 0.17, 0.04, mat(0x3a2a20), 0, 0, 0, 12));
-  g.children[0].rotation.x = Math.PI / 2; g.children[0].position.set(0, 0, 0);
+  g.children[0].rotation.x = Math.PI / 2; g.children[0].position.set(0, 0, 0.02);
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), basic(0xffffff, clockFaceTexture()));
-  face.position.z = 0.021; g.add(face);
+  face.position.z = 0.046; g.add(face);
+  g.userData.wallMount = true;
   const hm = basic(0x1a1a1a);
   const hour = new THREE.Group(), min = new THREE.Group(), sec = new THREE.Group();
   hour.add(box(0.012, 0.075, 0.005, hm, 0, 0, 0)); min.add(box(0.008, 0.115, 0.005, hm, 0, 0, 0));
   sec.add(box(0.004, 0.12, 0.004, basic(0x902020), 0, 0, 0));
-  for (const [hh, zz] of [[hour, 0.026], [min, 0.03], [sec, 0.034]]) { hh.position.z = zz; g.add(hh); }
-  g.userData = { hour, min, sec };
+  for (const [hh, zz] of [[hour, 0.051], [min, 0.055], [sec, 0.059]]) { hh.position.z = zz; g.add(hh); }
+  Object.assign(g.userData, { hour, min, sec });
   /** set time in minutes since midnight (float) */
   g.setTime = (mins) => {
     const h12 = (mins / 60) % 12;
@@ -383,12 +388,15 @@ export function digitalClock(text = '18:47') {
 }
 
 export function poster(kind = 0, w = 0.45, h = 0.62) {
-  return plane(w, h, mat(0xffffff, posterTexture(kind)));
+  const p = plane(w, h, mat(0xffffff, posterTexture(kind)));
+  p.userData.wallMount = true;
+  return p;
 }
 
 export function note(lines, opts = {}) {
   const tex = textTexture(lines, { w: 96, h: 96, size: 15, ...opts });
   const m = plane(opts.pw || 0.16, opts.ph || 0.16, mat(0xffffff, tex, { side: THREE.DoubleSide }));
+  m.userData.wallMount = true;
   return m;
 }
 
@@ -461,9 +469,10 @@ export function bathtub() {
 
 export function mirrorPlane(w = 0.6, h = 0.8, color = 0x2a3036) {
   const g = new THREE.Group();
-  g.add(box(w + 0.06, h + 0.06, 0.03, mat(0x3a2e24), 0, -(h + 0.06) / 2, 0));
-  const glass = plane(w, h, basic(color), 0, 0, 0.017);
+  g.add(box(w + 0.06, h + 0.06, 0.03, mat(0x3a2e24), 0, -(h + 0.06) / 2, 0.015));
+  const glass = plane(w, h, basic(color), 0, 0, 0.036);
   g.add(glass); g.userData.glass = glass;
+  g.userData.wallMount = true;
   return g;
 }
 

@@ -13,8 +13,8 @@ const RULES = [
   'Não chore por qualquer coisa.',
   'Não seja tão distante.',
   'Aprenda a tomar suas próprias decisões.',
-  'Nunca tome uma decisão sem consultar seus pais.',
-  'Seja você mesmo.',
+  'Nunca decida nada sem perguntar antes.',
+  'Seja você mesma.',
   'Não nos decepcione.',
 ];
 
@@ -26,7 +26,7 @@ export default class Chapter1 extends Level {
     this.softFloor = true;
     this.player.stepVol = 0.05;
     const H = this.H = buildHouse(this, { variant: 'child', lockParents: true, frontLocked: true });
-    H.doors.parents.lockedLabel = 'Quarto dos pais';
+    H.doors.parents.lockedLabel = 'Quarto deles';
     H.doors.parents.onLocked = () => this.knock();
     H.doors.front.lockedLabel = 'Porta da frente';
     H.doors.front.onLocked = () => this.say('Criança não sai sozinha.', { kind: 'cond' });
@@ -36,6 +36,7 @@ export default class Chapter1 extends Level {
 
     // ---- rules on the fridge
     const fridgeNote = B.plane(0.26, 0.34, B.mat(0xe9e2c8, null, { side: THREE.DoubleSide }), 5.24, 1.3, -5.7, -Math.PI / 2);
+    fridgeNote.userData.wallMount = true;
     this.add(fridgeNote);
     this.interact(fridgeNote, { label: 'Ler as regras da casa', onUse: () => this.readRules() });
     this.interact(H.fridge, { label: 'Ler as regras da casa', onUse: () => this.readRules() });
@@ -57,12 +58,12 @@ export default class Chapter1 extends Level {
 
     // ---- Station C: hallway — permission slip by the parents' door
     ruleNote(this, 'Aprenda a tomar suas próprias decisões.', 0.92, 1.55, 2.5, -Math.PI / 2);
-    ruleNote(this, 'Nunca tome uma decisão sem consultar seus pais.', -0.92, 1.55, 2.6, Math.PI / 2);
+    ruleNote(this, 'Nunca decida nada sem perguntar antes.', -0.92, 1.55, 2.6, Math.PI / 2);
     this.slip = B.place(B.paper('lines', 3, 0.18, 0.24), 0.72, 2.9, 0.1, 0.79); this.add(this.slip);
     this.interact(this.slip, { label: 'O bilhete da escola', once: true, onUse: () => this.stationC() });
 
     // ---- Station D: child's desk — drawing paper
-    ruleNote(this, 'Seja você mesmo.', -4.93, 1.35, -3.9, Math.PI / 2);
+    ruleNote(this, 'Seja você mesma.', -4.93, 1.35, -3.9, Math.PI / 2);
     ruleNote(this, 'Não nos decepcione.', -4.93, 1.35, -4.9, Math.PI / 2, { tilt: -0.1 });
     this.blank = B.place(B.paper('lines', 9, 0.22, 0.3), -4.55, -4.2, 0.2, 0.775); this.add(this.blank);
     const crayons = B.group(...[0xc03030, 0x3050c0, 0x30a040, 0xd0b020].map((c, i) => { const m = B.box(0.08, 0.012, 0.012, B.mat(c), 0, 0, i * 0.02); m.rotation.y = 0.2 * i; return m; }));
@@ -95,7 +96,7 @@ export default class Chapter1 extends Level {
   async start() {
     this.thoughts.setIdle([
       { t: 'Será que eu posso?' }, { t: 'Eu deveria ter perguntado antes.' }, { t: 'Não quero causar problemas.' },
-      { t: 'Se eu for bonzinho, ninguém briga.' }, { t: 'Por que eu me sinto culpado se não fiz nada de errado?' },
+      { t: 'Se eu for boazinha, ninguém briga.' }, { t: 'Por que eu me sinto culpada se não fiz nada de errado?' },
     ], { delay: 15 });
     await this.wait(2.5);
     await this.say('Eu tenho que lembrar das regras.', { kind: 'narr' });
@@ -169,7 +170,7 @@ export default class Chapter1 extends Level {
       await this.wait(1.5);
       await this.voiceLine('De novo isso? Engole esse choro.', 'low');
       this.breakRule('Não chore por qualquer coisa.');
-      await this.say('Por que eu me sinto culpado se não fiz nada de errado?', { kind: 'cond' });
+      await this.say('Por que eu me sinto culpada se não fiz nada de errado?', { kind: 'cond' });
     } else {
       nudge('approval', 2); nudge('guilt', 1);
       await this.say('Tá tudo bem. Tá tudo bem.', { kind: 'cond' });
@@ -185,7 +186,7 @@ export default class Chapter1 extends Level {
   async stationB() {
     this.player.canMove = false;
     await this.voiceLine('Quem quebrou esse prato?', 'mid');
-    const c = await this.choice('Quem quebrou esse prato?', [{ t: '“Já estava assim quando eu cheguei…”' }, { t: 'Ficar quieto.' }], { who: 'voz em outro cômodo' });
+    const c = await this.choice('Quem quebrou esse prato?', [{ t: '“Já estava assim quando eu cheguei…”' }, { t: 'Ficar quieta.' }], { who: 'voz em outro cômodo' });
     if (c === 0) {
       nudge('autonomy', 2); nudge('guilt', 2);
       await this.voiceLine('Não me responda!', 'low');
@@ -195,7 +196,7 @@ export default class Chapter1 extends Level {
     } else {
       nudge('approval', 2);
       await this.wait(1.2);
-      await this.voiceLine('Vai ficar aí calado? Parece um estranho nesta casa.', 'mid');
+      await this.voiceLine('Vai ficar aí calada? Parece uma estranha nesta casa.', 'mid');
       this.breakRule('Não seja tão distante.');
       await this.say('Se eu falo, é resposta. Se eu calo, é distância.', { kind: 'narr' });
     }
@@ -205,27 +206,27 @@ export default class Chapter1 extends Level {
   // C — the school permission slip
   async stationC() {
     this.player.canMove = false;
-    await this.doc({ type: 'paper', title: 'AUTORIZAÇÃO — PASSEIO AO MUSEU', html: '<p>O aluno poderá participar do passeio?</p><p>( &nbsp; ) Sim &nbsp;&nbsp; ( &nbsp; ) Não</p><p>Entregar amanhã cedo.</p><p class="small">Assinatura do responsável: ____________</p>' });
-    const opts = [{ t: 'Marcar “sim” sozinho.' }, { t: 'Esperar para perguntar.' }];
+    await this.doc({ type: 'paper', title: 'AUTORIZAÇÃO — PASSEIO AO MUSEU', html: '<p>A aluna poderá participar do passeio?</p><p>( &nbsp; ) Sim &nbsp;&nbsp; ( &nbsp; ) Não</p><p>Entregar amanhã cedo.</p><p class="small">Assinatura do responsável: ____________</p>' });
+    const opts = [{ t: 'Marcar “sim” sozinha.' }, { t: 'Esperar para perguntar.' }];
     if (!this.knocked) opts.push({ t: 'Bater na porta do quarto deles.' });
     let c = await this.choice('', opts);
     if (c === 2) {
       await this.knock();
-      c = await this.choice('Ninguém responde.', [{ t: 'Marcar “sim” sozinho.' }, { t: 'Esperar.' }]);
+      c = await this.choice('Ninguém responde.', [{ t: 'Marcar “sim” sozinha.' }, { t: 'Esperar.' }]);
     }
     if (c === 0) {
       nudge('autonomy', 3); nudge('guilt', 2);
       this.audio.burst({ pos: { x: 0.7, y: 0.8, z: 2.9 }, f: 3000, dur: 0.3, vol: 0.08 });
       await this.wait(1);
       await this.voiceLine('Quem deixou você decidir isso?', 'low');
-      this.breakRule('Nunca tome uma decisão sem consultar seus pais.');
+      this.breakRule('Nunca decida nada sem perguntar antes.');
     } else {
       nudge('approval', 3);
       this.sfx('[o relógio da cozinha avança]', 3);
       this.clockJump = 95;
       await this.say('Eu espero.', { kind: 'narr' });
       await this.wait(2.5);
-      await this.voiceLine('Você não sabe decidir nada sozinho?', 'mid');
+      await this.voiceLine('Você não sabe decidir nada sozinha?', 'mid');
       this.breakRule('Aprenda a tomar suas próprias decisões.');
     }
     this.stationDone();
@@ -258,7 +259,7 @@ export default class Chapter1 extends Level {
       this.audio.burst({ pos: { x: -4.5, y: 0.8, z: -4.3 }, f: 2500, dur: 1.2, vol: 0.05, a: 0.2 });
       await this.wait(1.6);
       await this.voiceLine('Viu? Quando quer, faz direito.', 'low');
-      this.breakRule('Seja você mesmo.');
+      this.breakRule('Seja você mesma.');
       await this.say('Não era esse o desenho que eu queria.', { kind: 'narr' });
     }
     this.stationDone();
@@ -271,6 +272,11 @@ export default class Chapter1 extends Level {
     await this.wait(2);
     await this.say('Não tem um jeito certo.', { kind: 'narr', intensity: 2 });
     await this.say('Qualquer coisa que eu faça quebra alguma regra.', { kind: 'cond', intensity: 2 });
+    // every rule at once, all of them true, none of them possible
+    await this.attack({
+      peak: 0.78, rise: 2, hold: 6, fall: 6, rate: 1.25, max: 6, caption: '[o coração bate rápido]',
+      lines: ['Não responda.', 'Fale alguma coisa!', 'Não chore.', 'Não esconda o que sente.', 'Decida sozinha.', 'Quem deixou você decidir?', 'Seja você mesma.', 'Não nos decepcione.', 'Fique quieta.', 'Por que essa cara?'],
+    });
     this.H.lights.hall.intensity = 1.2;
     this.whenUnseen(this.drawing, 0.5, () => {
       this.drawing.visible = true;
@@ -288,7 +294,7 @@ export default class Chapter1 extends Level {
         t: 'Virar', fn: ({ card, close, button }) => {
           big.remove();
           const back = document.createElement('div'); back.className = 'back';
-          back.textContent = 'Quando eu crescer, vou ser tão bom que ninguém mais vai ficar bravo comigo.';
+          back.textContent = 'Quando eu crescer, vou ser tão boa que ninguém mais vai ficar bravo comigo.';
           card.insertBefore(back, card.firstChild);
           button.textContent = 'Fechar';
           button.onclick = (e) => { e.stopPropagation(); close(); };

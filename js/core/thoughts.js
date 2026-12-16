@@ -36,8 +36,8 @@ export class Thoughts {
     const el = document.createElement('div');
     el.className = `thought ${kind} i${intensity}`;
     const posKey = typeof o.pos === 'string' ? o.pos : (o.pos ? 'custom' : 'center');
-    const [x, y] = this.place(o.pos || 'center');
-    el.style.left = x + '%'; el.style.top = y + '%';
+    // placed when it actually appears, against whatever is on screen at that moment
+    el.style.left = '50%'; el.style.top = '50%'; el.style.visibility = 'hidden';
     if (o.scale) el.style.fontSize = `calc(${o.scale} * clamp(17px, 2.3vw, 27px) * var(--text-scale))`;
     this.el.appendChild(el);
     const full = o.cut ? text.slice(0, Math.max(3, Math.floor(text.length * o.cut))) : text;
@@ -48,6 +48,7 @@ export class Thoughts {
     const item = {
       el, text: full, cut: !!o.cut, t: -(o.delay || 0), dur: (o.dur ?? read) + (typing ? full.length / cps : 0),
       typing, cps, idx: 0, acc: 0, pauseT: 0, persist: !!o.persist, state: 'wait', kind, intensity, posKey,
+      req: o.pos || 'center', box: null,
       sound: o.sound !== false, storm: !!o.storm, hesitate: o.hesitate ?? (kind === 'self' ? Math.max(0.02, 0.1 - S.autonomy / 900) : 0),
     };
     item.promise = new Promise((res) => { item.res = res; });
@@ -66,33 +67,103 @@ export class Thoughts {
     }
   }
 
-  place(pos) {
-    if (pos && typeof pos === 'object') return [pos.x, pos.y];
-    const live = this.items.filter((i) => i.state !== 'out');
-    if (ANCHORS[pos]) {
-      const [x, y] = ANCHORS[pos];
-      const same = live.filter((i) => i.posKey === pos).length;
-      const dir = pos === 'high' || pos === 'mid' ? 1 : (pos === 'low' ? -1 : 1);
-      return [x, y + same * 7.5 * dir];
+  // ------------------------------------------------------------------ layout
+  // Every thought is measured and placed where it overlaps nothing: other thoughts (even
+  // ones still fading), the prompt under the crosshair, subtitles, the objective and the
+  // touch controls. Positions are stored as % of the screen, sizes in px.
+  obstacles(except) {
+    const W = this.el.clientWidth || window.innerWidth, H = this.el.clientHeight || window.innerHeight;
+    const list = [];
+    for (const it of this.items) {
+      if (it === except || !it.box || it.state === 'wait') continue;
+      if (it.state === 'out' && it.outT > 1.0) continue;
+      const k = it.el.classList.contains('faded') ? 0.84 : 1;
+      list.push({ x: it.box.cx / 100 * W, y: it.box.cy / 100 * H, w: it.box.w * k, h: it.box.h * k });
     }
-    const used = live.map((i) => [parseFloat(i.el.style.left), parseFloat(i.el.style.top)]);
-    let best = null, bestScore = -1;
-    for (let k = 0; k < 14; k++) {
-      let x, y;
-      if (pos === 'edge') {
-        const side = Math.random() * 4 | 0;
-        x = side === 0 ? 14 + Math.random() * 10 : side === 1 ? 76 + Math.random() * 10 : 18 + Math.random() * 64;
-        y = side === 2 ? 10 + Math.random() * 8 : side === 3 ? 84 + Math.random() * 6 : 14 + Math.random() * 72;
-      } else {
-        x = 18 + Math.random() * 64; y = 12 + Math.random() * 74;
-        if (Math.abs(x - 50) < 16 && Math.abs(y - 50) < 9) continue;
+    // aim point and the interaction prompt just below it
+    list.push({ x: W / 2, y: H / 2 + 20, w: Math.min(380, W * 0.5), h: 76 });
+    const rectOf = (el, pad = 6) => {
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      list.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width + pad * 2, h: r.height + pad * 2 });
+    };
+    const subs = document.getElementById('subtitles');
+    if (subs && subs.querySelector('.sub.show')) rectOf(subs);
+    const obj = document.getElementById('objective');
+    if (obj && obj.classList.contains('show') && obj.textContent.trim()) rectOf(obj);
+    const breath = document.getElementById('breath-guide');
+    if (breath && breath.classList.contains('show')) list.push({ x: W / 2, y: H / 2 + 20, w: 220, h: 230 });
+    if (document.body.classList.contains('touch')) {
+      rectOf(document.querySelector('.stick-base'), 10);
+      rectOf(document.getElementById('btn-interact'), 10);
+      rectOf(document.getElementById('btn-pause'), 6);
+    }
+    return { list, W, H };
+  }
+
+  layout(it) {
+    const el = it.el;
+    const shown = it.text + (it.cut ? '—' : '');
+    if (it.typing) el.textContent = shown; // measure the full line, then type it
+    const r = el.getBoundingClientRect();
+    const w = r.width + 14, h = r.height + 8;
+    if (it.typing) el.textContent = it.text.slice(0, it.idx) + (it.idx >= it.text.length && it.cut ? '—' : '');
+    const { list, W, H } = this.obstacles(it);
+    const m = 8;
+    const clampX = (x) => Math.min(W - m - w / 2, Math.max(m + w / 2, x));
+    const clampY = (y) => Math.min(H - m - h / 2, Math.max(m + h / 2, y));
+    const overlap = (x, y) => {
+      let sum = 0;
+      for (const o of list) {
+        const ox = Math.min(x + w / 2, o.x + o.w / 2) - Math.max(x - w / 2, o.x - o.w / 2);
+        const oy = Math.min(y + h / 2, o.y + o.h / 2) - Math.max(y - h / 2, o.y - o.h / 2);
+        if (ox > 0 && oy > 0) sum += ox * oy;
       }
-      let score = 99;
-      for (const [ux, uy] of used) score = Math.min(score, Math.abs(ux - x) / 30 + Math.abs(uy - y) / 9);
-      if (score > bestScore) { bestScore = score; best = [x, y]; }
-      if (score > 1.3) break;
+      return sum;
+    };
+    const cands = [];
+    const req = it.req;
+    if (req && typeof req === 'object' || ANCHORS[req]) {
+      const [ax, ay] = typeof req === 'object' ? [req.x, req.y] : ANCHORS[req];
+      const bx = ax / 100 * W, by = ay / 100 * H;
+      const dir = req === 'low' ? -1 : 1;
+      const step = h + 6;
+      for (let k = 0; k < 9; k++) {
+        const dy = k === 0 ? 0 : (k % 2 ? 1 : -1) * Math.ceil(k / 2) * step * dir;
+        for (const dx of [0, -W * 0.26, W * 0.26]) cands.push([clampX(bx + dx), clampY(by + dy)]);
+      }
+    } else {
+      for (let k = 0; k < 48; k++) {
+        let x, y;
+        if (req === 'edge') {
+          const side = Math.random() * 4 | 0;
+          x = side === 0 ? W * (0.1 + Math.random() * 0.12) : side === 1 ? W * (0.78 + Math.random() * 0.12) : W * (0.15 + Math.random() * 0.7);
+          y = side === 2 ? H * (0.1 + Math.random() * 0.08) : side === 3 ? H * (0.8 + Math.random() * 0.1) : H * (0.12 + Math.random() * 0.76);
+        } else { x = W * (0.12 + Math.random() * 0.76); y = H * (0.1 + Math.random() * 0.8); }
+        cands.push([clampX(x), clampY(y)]);
+      }
     }
-    return best || [50, 30];
+    let best = cands[0], bestO = Infinity;
+    for (const [x, y] of cands) {
+      const o = overlap(x, y);
+      if (o === 0) { best = [x, y]; bestO = 0; break; }
+      if (o < bestO) { bestO = o; best = [x, y]; }
+    }
+    it.box = { cx: best[0] / W * 100, cy: best[1] / H * 100, w, h };
+    el.style.left = it.box.cx + '%'; el.style.top = it.box.cy + '%';
+    el.style.visibility = '';
+  }
+
+  /** Something new appeared on screen (a subtitle, the objective): move thoughts it now covers. */
+  reflow() {
+    for (const it of this.items) {
+      if (it.state !== 'in' || !it.box || it.el.classList.contains('faded')) continue;
+      const { list, W, H } = this.obstacles(it);
+      const x = it.box.cx / 100 * W, y = it.box.cy / 100 * H;
+      const hit = list.some((o) => Math.abs(o.x - x) < (o.w + it.box.w) / 2 && Math.abs(o.y - y) < (o.h + it.box.h) / 2);
+      if (hit) this.layout(it);
+    }
   }
 
   /** Overlapping, interrupting intrusive thoughts. Returns controller. */
@@ -115,16 +186,25 @@ export class Thoughts {
     this.storms = [];
   }
 
+  /** Let every storm thought go (used when an attack is skipped). */
+  clearStorm() {
+    this.storms.forEach((st) => { st.active = false; });
+    for (const it of this.items) if (it.storm && it.state !== 'out') { it.state = 'out'; it.outT = 0.6; it.el.classList.add('out'); it.res(); }
+  }
+
   release(item) { if (item && item.state !== 'out') { item.persist = false; item.t = Math.max(item.t, item.dur); } }
 
   /** Push persistent conditioned thoughts to the edges, faded: still there, no longer steering. */
   fadeToEdges() {
     for (const it of this.items) {
-      if (it.state === 'out' || it.kind !== 'cond') continue;
-      const x = parseFloat(it.el.style.left), y = parseFloat(it.el.style.top);
-      it.el.style.left = (x < 50 ? Math.max(10, x - 18) : Math.min(90, x + 18)) + '%';
-      it.el.style.top = (y < 50 ? Math.max(8, y - 10) : Math.min(90, y + 10)) + '%';
+      if (it.state === 'out' || it.kind !== 'cond' || !it.box) continue;
       it.el.classList.add('faded');
+      const side = it.box.cx < 50 ? -1 : 1;
+      const prev = it.box; it.box = null;
+      // re-place it near its own side, smaller and faint, without covering anything
+      it.req = { x: side < 0 ? 16 : 84, y: Math.min(86, Math.max(12, prev.cy + (prev.cy < 50 ? -10 : 10))) };
+      this.layout(it);
+      it.box.w *= 0.84; it.box.h *= 0.84;
     }
   }
 
@@ -142,6 +222,8 @@ export class Thoughts {
   }
 
   update(dt) {
+    // reading a document or making a choice: text time stands still (and the layer is hidden)
+    if (this.game.modal) return;
     for (let i = this.timers.length - 1; i >= 0; i--) {
       const tm = this.timers[i]; tm.t -= dt;
       if (tm.t <= 0) { this.timers.splice(i, 1); tm.res(); }
@@ -152,6 +234,7 @@ export class Thoughts {
       it.t += dt;
       if (it.state === 'wait' && it.t >= 0) {
         it.state = 'in';
+        this.layout(it);
         void it.el.offsetWidth;
         it.el.classList.add('in');
         this.playSound(it);
@@ -185,7 +268,8 @@ export class Thoughts {
       if (!st.active) continue;
       st.acc += dt * st.rate * (0.35 + 0.65 * scale);
       const live = this.items.filter((i) => i.storm && i.state !== 'out').length;
-      if (st.acc >= 1 && live < Math.max(1, Math.round(st.max * (0.4 + 0.6 * scale)))) {
+      const room = Math.min(1, (this.el.clientHeight || 600) / 640);
+      if (st.acc >= 1 && live < Math.max(1, Math.round(st.max * (0.4 + 0.6 * scale) * (0.55 + 0.45 * room)))) {
         st.acc = 0;
         let line;
         for (let k = 0; k < 6; k++) { line = st.lines[Math.random() * st.lines.length | 0]; if (!st.last.includes(line)) break; }

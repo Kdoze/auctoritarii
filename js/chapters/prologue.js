@@ -71,6 +71,8 @@ export default class Prologue extends Level {
     this.curtains.forEach((c) => this.add(c));
     this.wind = this.loop('wind', { x: 1.35, y: 1.5, z: 2.2 }, 0.12);
     this.coldLight = this.light(0x6080b0, 1.2, 3.5, 1.35, 1.6, 1.7);
+    // headlights that will sweep the room later (exists from the start so nothing recompiles)
+    this.carLight = this.light(0xfff2d8, 0, 6, -2, 1.7, 2.6);
 
     // bathroom
     this.sink = B.place(B.sink(), 4.3, 1.25, -Math.PI / 2); this.add(this.sink); this.solid(this.sink);
@@ -135,7 +137,9 @@ export default class Prologue extends Level {
     });
 
     this.winIt = this.interact(this.win, {
-      label: 'Fechar a janela', once: true,
+      label: 'Fechar a janela', once: true, range: 2.6,
+      // the whole window, curtains included, is the target (the open glass itself is invisible)
+      hitbox: [1.5, 1.5, 0.4], hitboxOffset: [0, 0, -0.12],
       onUse: () => {
         this.win.userData.glass.visible = true; this.windowClosed = true;
         this.wind.stop(1); this.coldLight.intensity = 0.4;
@@ -322,7 +326,40 @@ export default class Prologue extends Level {
     if (this.fixCount === 6) this.say('Ninguém chegou. Ninguém está olhando.', { kind: 'self', pos: 'low', delay: 3 });
     if (this.fixCount === 8) this.say('Eu… posso parar.', { kind: 'self', pos: 'low', delay: 3 });
     if (this.fixCount >= 4) this.objective('Confira novamente. E de novo.');
+    if (this.fixCount === 4 && !this.carDone) { this.carArrives(); return; }
     await this.wait(1.5 + Math.random() * 2);
+    this.spawnFlaw();
+  }
+
+  // A car slows down outside. For a moment, it is them.
+  async carArrives() {
+    this.carDone = true;
+    const car = this.loop('car', { x: 1.35, y: 1, z: 6 }, 0.0001);
+    car.set(0.16, 1.5);
+    this.sfx('[um carro diminui a velocidade lá fora]', 3.5);
+    let t = 0;
+    this.onUpdate((dt) => {
+      if (t < 0) return;
+      t += dt;
+      const k = Math.min(1, t / 9);
+      this.carLight.position.x = -2 + k * 6;
+      this.carLight.intensity = Math.sin(k * Math.PI) * 2.4;
+      if (k >= 1) { t = -1; this.carLight.intensity = 0; }
+    });
+    await this.wait(1.2);
+    this.attack({
+      peak: 0.82, rise: 2.2, hold: 5.5, fall: 7, rate: 1.2, max: 6, caption: '[o coração dispara]',
+      lines: ['Chegaram.', 'Ainda não está pronto.', 'Eles vão ver.', 'O copo. A cama. A luz.', 'Rápido.', 'Não dá tempo.', 'Eles vão perceber tudo.', 'Eu sabia.'],
+    });
+    await this.wait(7.5);
+    car.set(0.0001, 2.5);
+    this.sfx('[o carro segue em frente]', 3);
+    this.calmStorm();
+    await this.say('Não eram eles.', { kind: 'narr' });
+    await this.wait(2);
+    await this.say('…passou.', { kind: 'self', pos: 'low' });
+    car.stop(1);
+    await this.wait(1.5);
     this.spawnFlaw();
   }
 

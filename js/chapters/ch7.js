@@ -8,7 +8,7 @@ import { S, nudge, conditioning } from '../core/state.js';
 
 const STEPS = [
   [-19.5, 'cond', 'E se você se arrepender?'],
-  [-17.0, 'self', 'E se eu estiver certo sobre o que sinto?'],
+  [-17.0, 'self', 'E se eu estiver certa sobre o que sinto?'],
   [-14.8, 'cond', 'E se eles precisarem de você?'],
   [-12.6, 'self', 'E se eu puder amar alguém sem obedecer a tudo?'],
   [-10.4, 'cond', 'E se você estiver sendo egoísta?'],
@@ -74,6 +74,14 @@ export default class Chapter7 extends Level {
     this.idle = this.player.idleTime;
     if (this.next < STEPS.length && z > STEPS[this.next][0]) {
       const [, kind, text] = STEPS[this.next++];
+      if (kind === 'cond' && this.next === 5 && !this.attacked) {
+        // halfway: the corridor stretches, the door recedes
+        this.attacked = true;
+        this.attack({
+          peak: 0.6 + conditioning() * 0.3, rise: 1.6, hold: 4.5, fall: 6, rate: 1.1, max: 5, caption: '[o corredor parece não ter fim]',
+          lines: ['Volta.', 'Ainda dá tempo de voltar.', 'Lá fora é pior.', 'Quem você pensa que é?', 'Você vai se arrepender.'],
+        });
+      }
       if (kind === 'cond') {
         const strength = 1 + Math.round(conditioning() * 2);
         this.say(text, { kind: 'cond', pos: 'random', persist: true, intensity: Math.min(3, strength) });

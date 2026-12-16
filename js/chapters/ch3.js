@@ -9,14 +9,14 @@ import { S, nudge } from '../core/state.js';
 const SEG = 1.5;
 const OBJECTS = [
   { key: 'boletim', label: 'Boletim escolar', desc: '<p>Boletim do sexto ano.</p><p>Todas as notas acima de nove. Um 8,5 circulado em vermelho.</p>', open: 'Oito e meio? Depois de tudo que fizemos por você.', replies: ['“Eu estudei muito, de verdade.”', '“As outras notas foram boas…”', '“Eu vou melhorar. Prometo.”'] },
-  { key: 'presente', label: 'Um presente', desc: '<p>Uma caixa embrulhada. O cartão diz:</p><p><i>“Para você, que nunca agradece.”</i></p>', open: 'Você está sendo ingrato.', replies: ['“Eu agradeci. Eu lembro que agradeci.”', '“Eu só não queria aquilo…”', '“Desculpa. Eu adorei, de verdade.”'] },
-  { key: 'foto', label: 'Fotografia', desc: '<p>Uma foto de aniversário. Todos sorrindo.</p><p>O seu sorriso parece ensaiado.</p>', open: 'Você mudou muito.', replies: ['“Eu só cresci.”', '“Eu ainda sou o mesmo.”', '“Mudar não é uma coisa ruim…”'] },
-  { key: 'carta', label: 'Uma carta sua', desc: '<p>Uma carta que você escreveu e nunca entregou:</p><p><i>“Eu queria que vocês me ouvissem sem eu precisar gritar.”</i></p>', open: 'Você sempre foi sensível demais.', replies: ['“Eu só queria ser ouvido.”', '“Eu escrevi com cuidado pra não magoar.”', '“Talvez eu esteja exagerando.”'] },
-  { key: 'msgs', label: 'Mensagens antigas', desc: '<p>Um celular antigo. A última mensagem enviada:</p><p><i>“Eu vou morar sozinho. Já decidi.”</i></p>', open: 'Enquanto morar debaixo do meu teto…', replies: ['“Eu nem moro mais aí.”', '“Eu só pedi pra decidir uma coisa.”', '“Vocês têm razão.”'] },
+  { key: 'presente', label: 'Um presente', desc: '<p>Uma caixa embrulhada. O cartão diz:</p><p><i>“Para você, que nunca agradece.”</i></p>', open: 'Você está sendo ingrata.', replies: ['“Eu agradeci. Eu lembro que agradeci.”', '“Eu só não queria aquilo…”', '“Desculpa. Eu adorei, de verdade.”'] },
+  { key: 'foto', label: 'Fotografia', desc: '<p>Uma foto de aniversário. Todos sorrindo.</p><p>O seu sorriso parece ensaiado.</p>', open: 'Você mudou muito.', replies: ['“Eu só cresci.”', '“Eu ainda sou a mesma.”', '“Mudar não é uma coisa ruim…”'] },
+  { key: 'carta', label: 'Uma carta sua', desc: '<p>Uma carta que você escreveu e nunca entregou:</p><p><i>“Eu queria que vocês me ouvissem sem eu precisar gritar.”</i></p>', open: 'Você sempre foi sensível demais.', replies: ['“Eu só queria ser ouvida.”', '“Eu escrevi com cuidado pra não magoar.”', '“Talvez eu esteja exagerando.”'] },
+  { key: 'msgs', label: 'Mensagens antigas', desc: '<p>Um celular antigo. A última mensagem enviada:</p><p><i>“Eu vou morar sozinha. Já decidi.”</i></p>', open: 'Enquanto morar debaixo do meu teto…', replies: ['“Eu nem moro mais aí.”', '“Eu só pedi pra decidir uma coisa.”', '“Vocês têm razão.”'] },
 ];
 const ACCUSE = [
-  'Depois de tudo que fizemos por você.', 'Você está sendo ingrato.', 'Enquanto morar debaixo do meu teto…', 'Você mudou muito.',
-  'Você só pensa em si mesmo.', 'Eu sei o que é melhor para você.', 'Você sempre foi sensível demais.', 'Eu só quero o seu bem.',
+  'Depois de tudo que fizemos por você.', 'Você está sendo ingrata.', 'Enquanto morar debaixo do meu teto…', 'Você mudou muito.',
+  'Você só pensa em si mesma.', 'Eu sei o que é melhor para você.', 'Você sempre foi sensível demais.', 'Eu só quero o seu bem.',
   'Você vai entender quando tiver filhos.', 'Não foi isso que eu disse. Você que entendeu errado.', 'Lá vem você de novo com isso.', 'Ninguém aguenta esse seu drama.',
 ];
 const GENERIC = ['“Mas eu só…”', '“Deixa eu explicar melhor.”', '“Não foi isso que eu quis dizer.”', '“Eu só queria que vocês entendessem.”', '“Eu vou tentar de novo.”', '“Por favor, me escuta.”'];
@@ -174,7 +174,7 @@ export default class Chapter3 extends Level {
   async start() {
     this.thoughts.setIdle([
       { t: 'Se eu explicar melhor, talvez finalmente me entendam.' }, { t: 'Eu só preciso me esforçar um pouco mais.' },
-      { t: 'Talvez eu esteja exagerando.' }, { t: 'Por que eu me sinto culpado se não fiz nada de errado?' },
+      { t: 'Talvez eu esteja exagerando.' }, { t: 'Por que eu me sinto culpada se não fiz nada de errado?' },
       { t: 'Eu não preciso…', kind: 'self', w: () => this.just / 3 },
     ], { delay: 13 });
     await this.wait(2.5);
@@ -239,6 +239,21 @@ export default class Chapter3 extends Level {
       accusation = this.nextAccuse();
       await this.speakFromChair(accusation);
     }
+    // once the explanations pile up, every voice comes back at once
+    if (this.just >= 4 && !this.attacked) {
+      this.attacked = true;
+      this.speaking = true;
+      const lines = [...ACCUSE, ...GENERIC.map((g) => g.replace(/[“”]/g, ''))];
+      const chairs = this.chairsVisible();
+      for (let i = 0; i < 4 && chairs.length; i++) {
+        const c = chairs[(i * 3 + 1) % chairs.length];
+        if (c) this.audio.speak(ACCUSE[(i * 2 + this.just) % ACCUSE.length], { pos: c.getWorldPosition(new THREE.Vector3()), kind: i % 2 ? 'low' : 'mid', far: 0.35, vol: 0.4 });
+      }
+      this.target = Math.min(36, this.target + SEG * 3);
+      await this.attack({ peak: 0.88, rise: 1.8, hold: 6.5, fall: 7, rate: 1.4, max: 7, caption: '[todas as vozes falam ao mesmo tempo]', lines });
+      this.speaking = false;
+      this.chairs4turn();
+    }
     this.sfx('[as vozes se calam — por enquanto]', 3);
     o.it.label = `${o.label} — explicar de novo`;
     o.it.enabled = true; this.busy = false; this.player.canMove = true;
@@ -257,7 +272,7 @@ export default class Chapter3 extends Level {
     this.audio.setMood({ drone: 0.08, piano: 0.05, melody: 0, tape: 0.3, dissonance: 0.7 }, 1.5);
     this.sfx('[silêncio]', 3);
     await this.wait(3);
-    await this.say('Talvez eu não precise convencer alguém de que mereço ser respeitado.', { kind: 'self', dur: 4 });
+    await this.say('Talvez eu não precise convencer alguém de que mereço ser respeitada.', { kind: 'self', dur: 4 });
     // an exit appears near you
     const z = Math.max(this.southZ - this.len + 1, Math.min(this.southZ + 1.5, this.player.pos.z));
     const ex = new THREE.Group();
@@ -279,5 +294,4 @@ export default class Chapter3 extends Level {
     });
   }
 
-  onSkipAnxiety() {}
 }

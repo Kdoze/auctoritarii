@@ -68,9 +68,11 @@ html, body {
 #prompt .hold > i { display: block; height: 100%; width: 0; background: #f2efe4; }
 
 /* ---------- Thoughts ---------- */
-#thoughts { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#thoughts { position: absolute; inset: 0; pointer-events: none; overflow: hidden; transition: opacity .35s; }
+/* while a document or a choice is open, thoughts and subtitles step aside (and their time stops) */
+body.modal #thoughts, body.modal #subtitles { opacity: 0; transition: opacity .2s; }
 .thought {
-  position: absolute; max-width: min(70vw, 680px); text-align: center; transform: translate(-50%, -50%);
+  position: absolute; width: max-content; max-width: min(70vw, 680px); text-align: center; transform: translate(-50%, -50%);
   font-family: var(--serif); font-size: calc(clamp(17px, 2.3vw, 27px) * var(--text-scale)); line-height: 1.3;
   color: #e9e6dc; text-shadow: 0 0 8px rgba(0,0,0,.95), 0 0 2px #000;
   opacity: 0; transition: opacity 1.1s ease, filter 1.1s ease, color 1s; filter: blur(3px);
@@ -92,7 +94,7 @@ html, body {
 body.calm .thought { animation: none !important; }
 
 /* ---------- Subtitles ---------- */
-#subtitles { position: absolute; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%); width: min(92vw, 820px);
+#subtitles { position: absolute; left: 50%; bottom: calc(22px + var(--safe-b)); transform: translateX(-50%); width: min(92vw, 820px); transition: opacity .35s;
   text-align: center; pointer-events: none; display: flex; flex-direction: column; gap: 4px; align-items: center; }
 #subtitles .sub { font-family: var(--vcr); font-size: calc(22px * var(--text-scale)); color: #f3f1e9; background: rgba(0,0,0,.55);
   padding: 1px 10px; border-radius: 2px; opacity: 0; transition: opacity .4s; }

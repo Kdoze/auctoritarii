@@ -6,6 +6,9 @@ import { settings } from './settings.js';
 export const psxUniforms = {
   uSnap: { value: new THREE.Vector2(160, 120) },
   uSnapOn: { value: 1 },
+  uPTime: { value: 0 },
+  uStretch: { value: 0 }, // anxiety: space recedes, corridors grow
+  uBreathe: { value: 0 }, // anxiety: walls slowly breathe
 };
 
 /** Patch a built-in material so vertices snap to a coarse grid (PS1 wobble). */
@@ -13,9 +16,20 @@ export function psx(material) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uSnap = psxUniforms.uSnap;
     shader.uniforms.uSnapOn = psxUniforms.uSnapOn;
+    shader.uniforms.uPTime = psxUniforms.uPTime;
+    shader.uniforms.uStretch = psxUniforms.uStretch;
+    shader.uniforms.uBreathe = psxUniforms.uBreathe;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uSnap;\nuniform float uSnapOn;')
+      .replace('#include <common>', '#include <common>\nuniform vec2 uSnap;\nuniform float uSnapOn;\nuniform float uPTime;\nuniform float uStretch;\nuniform float uBreathe;')
       .replace('#include <project_vertex>', `#include <project_vertex>
+        if (uStretch > 0.001 || uBreathe > 0.001) {
+          float dz = -mvPosition.z;
+          // what is far gets farther: the room stretches away from you
+          mvPosition.z -= uStretch * max(0.0, dz - 1.2) * 0.85;
+          // and the space breathes, slowly and unevenly
+          mvPosition.xy *= 1.0 + uBreathe * 0.02 * sin(uPTime * 1.25 + dz * 0.9) * (0.6 + 0.4 * sin(uPTime * 0.37));
+          gl_Position = projectionMatrix * mvPosition;
+        }
         if (uSnapOn > 0.5) {
           vec4 sp = gl_Position;
           sp.xyz /= sp.w;
@@ -50,6 +64,10 @@ uniform float uQuant;   // colour depth quantisation strength
 uniform float uTrack;   // tracking glitch strength
 uniform vec3 uTint;
 uniform float uBright;
+uniform float uTunnel;  // anxiety: vision closing in from the edges
+uniform float uPulse;   // heartbeat envelope (gentle, never a flash)
+uniform float uGhost;   // double vision
+uniform float uBlur;    // peripheral blur
 varying vec2 vUv;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -73,6 +91,8 @@ void main() {
   uv = 0.5 + c * (1.0 + uWarp * 0.10 * r2 + uWarp * 0.012 * sin(uTime * 0.9));
   uv.x += sin(uv.y * 9.0 + uTime * 1.3) * 0.0028 * uWarp;
   uv.y += sin(uv.x * 7.0 - uTime * 0.8) * 0.0018 * uWarp;
+  // each heartbeat tightens the image a little
+  uv = 0.5 + (uv - 0.5) * (1.0 - uPulse * 0.014);
 
   // Tape wobble per scanline + occasional tracking band.
   float line = floor(uv.y * uRes.y);
@@ -88,6 +108,19 @@ void main() {
   col.r = texture2D(tDiffuse, uv + vec2(ab, 0.0)).r;
   col.g = texture2D(tDiffuse, uv).g;
   col.b = texture2D(tDiffuse, uv - vec2(ab, 0.0)).b;
+  // peripheral blur: the edges smear toward the centre
+  if (uBlur > 0.01) {
+    vec2 dir = uv - 0.5;
+    float pr = smoothstep(0.1, 0.62, length(dir * vec2(1.0, 0.8))) * uBlur;
+    vec3 acc = col;
+    for (int i = 1; i <= 5; i++) acc += texture2D(tDiffuse, uv - dir * (float(i) * 0.016 * pr)).rgb;
+    col = acc / 6.0;
+  }
+  // double vision: a second, drifting copy of the world
+  if (uGhost > 0.01) {
+    vec2 off = vec2(0.014 + 0.008 * sin(uTime * 0.71), 0.005 * sin(uTime * 0.53)) * uGhost;
+    col = mix(col, texture2D(tDiffuse, uv + off).rgb, 0.4 * uGhost);
+  }
   // A little horizontal chroma bleed.
   vec3 bleed = texture2D(tDiffuse, uv - vec2(2.5 / uRes.x, 0.0)).rgb;
   col = mix(col, vec3(dot(col, vec3(.299,.587,.114))) + (bleed - vec3(dot(bleed, vec3(.299,.587,.114)))), 0.35 * A);
@@ -116,6 +149,17 @@ void main() {
   // Vignette.
   float vig = smoothstep(0.95, 0.25, length(c * vec2(1.0, 0.85)));
   col *= mix(1.0, vig, uVignette);
+
+  // Tunnel vision: darkness creeping in, with an uneven, slowly moving rim that tightens on each beat.
+  if (uTunnel > 0.01) {
+    float ang = atan(c.y, c.x);
+    float n = sin(ang * 5.0 + uTime * 0.35) * 0.5 + sin(ang * 9.0 - uTime * 0.5) * 0.3 + sin(ang * 3.0 + uTime * 0.21) * 0.2;
+    float rad = length(c * vec2(1.0, 0.78));
+    float edge = mix(0.98, 0.38, uTunnel) + n * 0.045 * uTunnel - uPulse * 0.03 * uTunnel;
+    float tun = smoothstep(edge - 0.24, edge + 0.06, rad);
+    col *= 1.0 - tun * min(1.0, uTunnel * 1.3) * 0.9;
+    col *= mix(vec3(1.0), vec3(1.0, 0.9, 0.93), uTunnel * 0.45);
+  }
 
   col = mix(col, vec3(0.0), uFade);
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -150,6 +194,10 @@ export class Renderer {
       uTrack: { value: 0.6 },
       uTint: { value: new THREE.Vector3(1, 1, 1) },
       uBright: { value: 1 },
+      uTunnel: { value: 0 },
+      uPulse: { value: 0 },
+      uGhost: { value: 0 },
+      uBlur: { value: 0 },
     };
     this.postScene = new THREE.Scene();
     this.postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -169,6 +217,8 @@ export class Renderer {
     this.desat = 0.12;
     this.tint = new THREE.Vector3(1, 1, 1);
     this.bright = 1;
+    // anxiety layers (set by Anxiety each frame)
+    this.tunnel = 0; this.pulse = 0; this.ghost = 0; this.blur = 0; this.stretch = 0; this.breathe = 0;
     this.lastH = 0;
     this.resize();
     window.addEventListener('resize', () => this.resize());
@@ -223,6 +273,13 @@ export class Renderer {
     P.uTrack.value = 0.6 * (1 - c);
     P.uTint.value.copy(this.tint);
     P.uBright.value = this.bright;
+    P.uTunnel.value = this.tunnel;
+    P.uPulse.value = this.pulse;
+    P.uGhost.value = this.ghost;
+    P.uBlur.value = this.blur;
+    psxUniforms.uPTime.value = time;
+    psxUniforms.uStretch.value = this.stretch;
+    psxUniforms.uBreathe.value = this.breathe;
     psxUniforms.uSnapOn.value = Math.max(0, 1 - c * 1.6) * (settings.pixel === 'nitido' ? 0.5 : 1);
 
     this.gl.setRenderTarget(this.rt);

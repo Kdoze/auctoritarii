@@ -5,6 +5,9 @@ const _frustum = new THREE.Frustum();
 const _m = new THREE.Matrix4();
 const _box = new THREE.Box3();
 const _sphere = new THREE.Sphere();
+const _ray = new THREE.Raycaster();
+const _v = new THREE.Vector3(), _f = new THREE.Vector3(), _n = new THREE.Vector3(), _t = new THREE.Vector3(), _sz = new THREE.Vector3();
+const HIT_MAT = new THREE.MeshBasicMaterial({ visible: false });
 
 export class Level {
   constructor(game) {
@@ -31,7 +34,55 @@ export class Level {
   // ---- lifecycle (override) ----
   build() {}
   start() {}
-  onSkipAnxiety() {}
+  onSkipAnxiety() { this.endAttack(true); }
+
+  /**
+   * An anxiety attack: it rises, peaks and only slowly eases — it is never "defeated", only passed
+   * through. Skippable from the pause menu without any penalty. Resolves (true if skipped) once it eased.
+   */
+  attack(o = {}) {
+    if (this.attackState) return this.guard(this.attackState.promise);
+    const A = { peak: 0.85, rise: 2.5, hold: 7, fall: 7, lines: null, rate: 0.9, max: 5, intensity: 3, caption: '[o coração dispara]', ...o, t: 0 };
+    A.promise = new Promise((res) => { A.res = res; });
+    this.attackState = A;
+    A.prevSkippable = this.anxietySkippable;
+    this.anxietySkippable = true;
+    if (A.caption) this.sfx(A.caption, 3);
+    if (A.lines) A.storm = this.thoughts.storm(A.lines, { rate: A.rate, intensity: A.intensity, max: A.max, cut: 0.45 });
+    A.prevMood = { drone: this.audio.target.drone, dissonance: this.audio.target.dissonance };
+    this.audio.setMood({ drone: Math.max(A.prevMood.drone, 0.45), dissonance: 1 }, 2);
+    return this.guard(A.promise);
+  }
+
+  tickAttack(dt) {
+    const A = this.attackState;
+    if (!A) return;
+    A.t += dt;
+    const { rise, hold, fall, peak } = A;
+    let v;
+    if (A.t < rise) v = peak * (A.t / rise);
+    else if (A.t < rise + hold) v = peak * (0.9 + 0.1 * Math.sin((A.t - rise) * 1.7));
+    else if (A.t < rise + hold + fall) v = peak * (1 - (A.t - rise - hold) / fall);
+    else { this.endAttack(false); return; }
+    if (A.storm && A.t > rise + hold * 0.8) A.storm.set('rate', A.rate * 0.4);
+    if (A.storm && A.t > rise + hold + fall * 0.35) { A.storm.stop(); A.storm = null; }
+    this.anx.override = Math.max(v, this.anx.base);
+  }
+
+  /** Quiet the intrusive storm of the current attack (its body still eases on its own). */
+  calmStorm() { const A = this.attackState; if (A && A.storm) { A.storm.stop(); A.storm = null; } }
+
+  endAttack(skipped = false) {
+    const A = this.attackState;
+    if (!A) return;
+    this.attackState = null;
+    if (A.storm) A.storm.stop();
+    this.anx.override = null;
+    if (skipped) { this.anx.level = Math.min(this.anx.level, 0.15); this.thoughts.clearStorm(); }
+    this.anxietySkippable = A.prevSkippable;
+    this.audio.setMood(A.prevMood, 4);
+    A.res(skipped);
+  }
 
   // ---- environment ----
   env({ bg = 0x000000, fog = 0x000000, near = 2, far = 18, ambient = 0x202028, ambientI = 1, hemi = null } = {}) {
@@ -60,8 +111,12 @@ export class Level {
 
   /** Collider from an object's world bounding box (call after placing it). */
   solid(obj, pad = 0) {
-    obj.updateMatrixWorld(true);
+    obj.updateWorldMatrix(true, true);
+    // aim hitboxes must not grow the collider
+    const hbs = []; obj.traverse((o) => { if (o.userData.hitbox) hbs.push([o, o.parent]); });
+    for (const [h] of hbs) h.removeFromParent();
     _box.setFromObject(obj);
+    for (const [h, p] of hbs) p.add(h);
     return this.addCollider(_box.min.x - pad, _box.min.z - pad, _box.max.x + pad, _box.max.z + pad);
   }
 
@@ -71,9 +126,63 @@ export class Level {
    */
   interact(obj, opts) {
     const it = { obj, label: 'Interagir', hold: 0, range: 2.1, enabled: true, ...opts };
+    // small things get an invisible, larger target so they are easy to aim at (mouse or thumb)
+    if (opts.hitbox !== false) {
+      obj.updateWorldMatrix(true, true);
+      _box.setFromObject(obj);
+      if (!_box.isEmpty()) {
+        _box.getSize(_sz);
+        const min = opts.minTarget || 0.32;
+        if (Math.max(_sz.x, _sz.y, _sz.z) < min * 1.2 || opts.hitbox) {
+          const hb = opts.hitbox || [Math.max(_sz.x + 0.06, min), Math.max(_sz.y + 0.06, min), Math.max(_sz.z + 0.06, min)];
+          this.addHitbox(obj, hb, opts.hitboxOffset);
+        }
+      }
+    }
     obj.traverse((o) => { o.userData.interact = it; });
     this.interactables.push(it);
     return it;
+  }
+
+  /** Invisible box (world-aligned, size [w,h,d]) attached to obj that catches the aim ray. */
+  addHitbox(obj, [w, h, d], offset) {
+    obj.updateWorldMatrix(true, true);
+    _box.setFromObject(obj);
+    _box.getCenter(_t);
+    if (offset) _t.add(_v.set(offset[0], offset[1], offset[2]));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), HIT_MAT);
+    m.position.copy(_t);
+    m.userData.hitbox = true;
+    if (obj.parent) obj.attach(m); else { m.position.sub(obj.position); obj.add(m); }
+    return m;
+  }
+
+  /** Snap everything hung on a wall (frames, windows, posters, notes…) flush to the surface behind it. */
+  mountToWalls() {
+    const items = [];
+    this.root.traverse((o) => { if (o.userData.wallMount) items.push(o); });
+    if (!items.length) return;
+    const skip = (o) => { for (let p = o; p; p = p.parent) { if (p.userData.wallMount || p.userData.hitbox || !p.visible) return true; } return false; };
+    this.root.updateMatrixWorld(true);
+    for (const it of items) {
+      it.getWorldPosition(_v); it.getWorldDirection(_f);
+      _ray.set(_t.copy(_v).addScaledVector(_f, 0.1), _n.copy(_f).negate());
+      _ray.far = 0.5;
+      const hits = _ray.intersectObject(this.root, true);
+      for (const h of hits) {
+        if (!h.object.isMesh || !h.face || skip(h.object)) continue;
+        const m = h.object.material;
+        if (!m || Array.isArray(m) || m.side === THREE.DoubleSide || m.transparent || m.visible === false) continue;
+        _n.copy(h.face.normal).transformDirection(h.object.matrixWorld);
+        if (_n.dot(_f) < 0.7) continue;
+        const d = _t.copy(_v).sub(h.point).dot(_f); // >0: in front of the surface, <0: buried in it
+        _t.copy(_v).addScaledVector(_f, -d + 0.006);
+        it.parent.worldToLocal(_t);
+        it.position.copy(_t);
+        it.updateMatrixWorld(true);
+        break;
+      }
+    }
   }
 
   trigger(minX, minZ, maxX, maxZ, fn, { once = true } = {}) {
@@ -99,7 +208,7 @@ export class Level {
     const cam = this.player.camera;
     _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     _frustum.setFromProjectionMatrix(_m);
-    obj.updateMatrixWorld(true);
+    obj.updateWorldMatrix(true, true);
     _box.setFromObject(obj);
     if (_box.isEmpty()) return false;
     _box.getBoundingSphere(_sphere);
@@ -134,6 +243,7 @@ export class Level {
   // ---- per-frame ----
   tick(dt) {
     this.time += dt;
+    this.tickAttack(dt);
     for (const fn of this.updaters) fn(dt, this.time);
     const p = this.player.pos;
     for (const t of this.triggers) {
@@ -158,6 +268,7 @@ export class Level {
 
   dispose() {
     this.alive = false;
+    this.attackState = null;
     this.loops.forEach((l) => l.stop(0.4));
     this.waiters = [];
     this.root.traverse((o) => {

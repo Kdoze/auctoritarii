@@ -356,6 +356,11 @@ export class AudioEngine {
       const o = ctx.createOscillator(); o.frequency.value = opts.f || 100; o.type = 'sine';
       const o2 = ctx.createOscillator(); o2.frequency.value = (opts.f || 100) * 2.01; const g2 = ctx.createGain(); g2.gain.value = 0.3;
       o.connect(g); o2.connect(g2); g2.connect(g); o.start(); o2.start(); nodes.push(o, o2);
+    } else if (kind === 'car') {
+      // a car idling outside: low rumble, a little engine tone
+      src = this.noiseSrc(true); const lp = this.filt('lowpass', 240); src.connect(lp); lp.connect(g);
+      const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = opts.f || 44;
+      const og = ctx.createGain(); og.gain.value = 0.22; o.connect(og); og.connect(g); o.start(); nodes.push(src, o);
     } else if (kind === 'room') {
       src = this.noiseSrc(true); const lp = this.filt('lowpass', 220); src.connect(lp); lp.connect(g); nodes.push(src);
     } else if (kind === 'water') {

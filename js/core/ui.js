@@ -49,6 +49,7 @@ export class UI {
     }
     this.objEl.classList.remove('dim'); this.objEl.classList.add('show');
     this.objTimer = 8;
+    if (this.game.thoughts) this.game.thoughts.reflow();
   }
 
   showObjective() { if (this.objective) { this.objEl.classList.remove('dim'); this.objEl.classList.add('show'); this.objTimer = 5; } }
@@ -74,7 +75,7 @@ export class UI {
     el.innerHTML = (who ? `<span class="who">${esc(who)}:</span> ` : '') + esc(text);
     this.subs.appendChild(el);
     while (this.subs.children.length > 3) this.subs.firstChild.remove();
-    requestAnimationFrame(() => el.classList.add('show'));
+    requestAnimationFrame(() => { el.classList.add('show'); if (this.game.thoughts) this.game.thoughts.reflow(); });
     el._t = dur;
     (this.subItems || (this.subItems = [])).push(el);
   }
@@ -90,7 +91,7 @@ export class UI {
   update(dt) {
     if (this.objTimer > 0) { this.objTimer -= dt; if (this.objTimer <= 0) this.objEl.classList.add('dim'); }
     if (this.subItems) {
-      for (const el of this.subItems) { el._t -= dt; if (el._t <= 0 && !el._gone) { el._gone = true; el.classList.remove('show'); setTimeout(() => el.remove(), 500); } }
+      if (!this.game.modal) for (const el of this.subItems) { el._t -= dt; if (el._t <= 0 && !el._gone) { el._gone = true; el.classList.remove('show'); setTimeout(() => el.remove(), 500); } }
       this.subItems = this.subItems.filter((e) => !e._gone);
     }
     this.tape += dt;
@@ -133,9 +134,11 @@ export class UI {
       if (d.canvas) card.insertBefore(d.canvas, card.firstChild);
       const actions = document.createElement('div'); actions.className = 'doc-actions';
       const close = () => {
-        this.docEl.classList.remove('show'); this.docEl.innerHTML = ''; this.keyHandler = null;
+        this.docEl.classList.remove('show'); this.docEl.innerHTML = ''; this.keyHandler = null; this.docEl.onclick = null;
         this.game.popModal(); resolve();
       };
+      // a plain document also closes with a click/tap anywhere outside the card
+      this.docEl.onclick = (e) => { if (!d.actions && e.target === this.docEl) close(); };
       const list = d.actions || [{ t: 'Fechar', fn: close }];
       for (const a of list) {
         const b = document.createElement('button'); b.className = 'btn'; b.type = 'button'; b.textContent = a.t;
@@ -195,7 +198,7 @@ export class UI {
 
   /** Drop any open document or choice (used when a level is unloaded under it). */
   closeOverlays() {
-    this.docEl.classList.remove('show'); this.docEl.innerHTML = '';
+    this.docEl.classList.remove('show'); this.docEl.innerHTML = ''; this.docEl.onclick = null;
     this.choiceEl.classList.remove('show'); this.choiceEl.innerHTML = '';
     this.keyHandler = null;
   }
@@ -226,9 +229,9 @@ export class UI {
 
   showWarning(onContinue) {
     const m = this.menu(`
-      <h2>AVISO DE CONTEÚDO</h2>
-      <p>Este jogo aborda temas sensíveis: <b>criação autoritária, narcisista e emocionalmente manipuladora</b>, culpa, insegurança, pensamentos intrusivos e <b>crises de ansiedade</b>.</p>
-      <p>Não há violência gráfica nem sustos gratuitos. Há momentos de desconforto: sons abafados, respiração irregular, vozes distantes e distorções visuais moderadas. Nenhum efeito usa flashes intensos.</p>
+      <h2>ANTES DE COMEÇAR</h2>
+      <p>Este jogo tem momentos de desconforto psicológico, pensamentos intrusivos e <b>crises de ansiedade</b>: sons abafados, respiração irregular, batimentos, vozes distantes e distorções visuais.</p>
+      <p>Não há violência gráfica nem sustos gratuitos. Nenhum efeito usa flashes intensos.</p>
       <div class="warn-box">
         <p>Você pode pausar a qualquer momento, reduzir a intensidade das crises, desligar efeitos visuais ou <b>pular</b> as sequências de ansiedade pelo menu de pausa — sem nenhuma penalidade.</p>
         <p>Se em algum momento se sentir mal, faça uma pausa. Cuidar de si é mais importante do que terminar o jogo.</p>
@@ -315,7 +318,7 @@ export class UI {
         <h3>DESENVOLVIMENTO</h3><p>Motor em JavaScript com three.js (licença MIT).<br>Toda a música e todos os sons são sintetizados em tempo real.<br>Nenhuma voz foi gravada: as palavras existem apenas como texto.</p>
         <h3>FONTES</h3><p>VT323 e Caveat — SIL Open Font License.</p>
         <h3>SE ESTA HISTÓRIA TOCOU EM ALGO SEU</h3>
-        <p>Você não está sozinho. Reconhecer padrões leva tempo — e mudar também.<br>Conversar com um profissional de saúde mental pode ajudar.</p>
+        <p>Você não está só. Reconhecer padrões leva tempo — e mudar também.<br>Conversar com um profissional de saúde mental pode ajudar.</p>
         <p><b>CVV — 188</b> · ligação gratuita, 24 horas · cvv.org.br</p>
         <h3>&nbsp;</h3>
         <p>Obrigado por jogar.</p>

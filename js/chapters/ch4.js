@@ -8,7 +8,7 @@ import { S, nudge, conditioning } from '../core/state.js';
 
 const CRISIS_LINES = [
   'O que aconteceu?', 'O que eu fiz?', 'Será que descobriram alguma coisa?', 'Eu deveria responder agora.',
-  'Se eu não responder, vai piorar.', 'Por que eu não consigo ficar tranquilo?', 'Precisamos conversar sobre o quê?',
+  'Se eu não responder, vai piorar.', 'Por que eu não consigo ficar tranquila?', 'Precisamos conversar sobre o quê?',
   'Eles estão bravos.', 'Eu fiz alguma coisa errada.', 'Liga logo.', 'Não, espera.', 'É sempre assim.', 'E se for grave?',
 ];
 
@@ -237,7 +237,7 @@ export default class Chapter4 extends Level {
     this.wait(40).then(() => { if (this.inCrisis) this.say('Não precisa resolver nada agora.', { kind: 'self', pos: 'low' }); });
   }
 
-  onSkipAnxiety() { if (this.inCrisis) { this.cMax = 0; this.c = 0; this.endCrisis(true); } }
+  onSkipAnxiety() { if (this.inCrisis) { this.cMax = 0; this.c = 0; this.endCrisis(true); } else super.onSkipAnxiety(); }
 
   async endCrisis(skipped) {
     if (this.ending) return;
@@ -259,7 +259,7 @@ export default class Chapter4 extends Level {
 
   async finalChoice() {
     this.phoneIt.enabled = false;
-    const c = await this.choice('Precisamos conversar.', [{ t: 'Responder agora.' }, { t: 'Deixar para depois.' }, { t: 'Responder quando eu me sentir preparado.' }], { who: 'Casa' });
+    const c = await this.choice('Precisamos conversar.', [{ t: 'Responder agora.' }, { t: 'Deixar para depois.' }, { t: 'Responder quando eu me sentir preparada.' }], { who: 'Casa' });
     if (c === 0) {
       nudge('approval', 2);
       const r = await this.choice('', [{ t: '“Oi. Pode falar.”' }, { t: '“Oi. Aconteceu alguma coisa?”' }]);

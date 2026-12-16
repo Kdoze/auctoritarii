@@ -2,10 +2,9 @@
 
 > *Mesmo depois de sair de casa, algumas pessoas continuam vivendo dentro dela.*
 
-Um jogo em primeira pessoa de horror psicológico e narrativa introspectiva sobre crescer sob uma
-criação autoritária, controladora e emocionalmente manipuladora. Os pais nunca aparecem: estão nas
-regras coladas na geladeira, nas vozes abafadas atrás das portas, nas mensagens no celular e,
-principalmente, nos pensamentos que o protagonista nem sabe se são dele.
+Um jogo em primeira pessoa de horror psicológico e narrativa introspectiva. Uma casa, as regras
+coladas na geladeira, as vozes atrás das portas, o telefone que vibra em cima da mesa — e os
+pensamentos que ela nem sabe se são dela.
 
 Visual PS1 com fita VHS dos anos 90, áudio inteiramente procedural e nenhuma interface de vida,
 pontuação ou energia.
@@ -14,9 +13,9 @@ pontuação ou energia.
 
 ---
 
-## Aviso de conteúdo
+## Antes de jogar
 
-O jogo trata de controle parental, culpa, manipulação emocional e crises de ansiedade. Não há
+O jogo tem momentos de desconforto psicológico, pensamentos intrusivos e crises de ansiedade. Não há
 violência gráfica, sangue ou sustos gratuitos. As sequências de ansiedade podem ser **reduzidas**
 (Configurações → Crises de ansiedade) ou **puladas sem penalidade** pelo menu de pausa.
 

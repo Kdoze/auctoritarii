@@ -8,11 +8,11 @@ import { T } from '../core/textures.js';
 const REFLECT = [
   'Nem toda culpa significa que você fez algo errado.',
   'Você pode compreender alguém sem justificar aquilo que essa pessoa fez com você.',
-  'Você pode amar seus pais e reconhecer que foi ferido por eles.',
+  'Você pode amar a casa onde cresceu e reconhecer que foi ferida nela.',
   'Gratidão não exige submissão.',
   'Estabelecer limites não é abandonar alguém.',
   'Você não precisa transformar seu sofrimento em algo útil para merecer descanso.',
-  'Você não precisa ser compreendido por todos para respeitar aquilo que sente.',
+  'Você não precisa ser compreendida por todos para respeitar aquilo que sente.',
   'Você não precisa continuar sendo a pessoa que aprendeu a ser para sobreviver.',
   'Você tem o direito de descobrir quem é, mesmo que essa descoberta desagrade alguém.',
   'Existe uma diferença entre viver em paz e viver evitando conflitos.',
@@ -175,7 +175,7 @@ export default class Epilogue extends Level {
     const t0 = this.time;
     this.onUpdate(() => { r.clarity = Math.min(1, (this.time - t0) / 16); });
     this.audio.setMood({ hope: 0.6, tape: 0, drone: 0 }, 10);
-    await this.say('Espero que ainda haja tempo de não decepcionar a mim mesmo.', { kind: 'reflect', pos: 'mid', sound: false, dur: 6 });
+    await this.say('Espero que ainda haja tempo de não decepcionar a mim mesma.', { kind: 'reflect', pos: 'mid', sound: false, dur: 6 });
     await this.wait(13);
     await this.ui.fade(1, 4);
     await this.ui.titleCard({ t2: 'Você não precisa pedir permissão para existir.', final: true, hold: 5 });
