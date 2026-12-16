@@ -1,0 +1,15 @@
+{
+  "name": "A Casa Que Mora em Mim",
+  "short_name": "A Casa",
+  "description": "Um jogo introspectivo sobre crescer sob controle — e aprender a existir depois.",
+  "lang": "pt-BR",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
