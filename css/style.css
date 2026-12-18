@@ -116,7 +116,7 @@ body.no-subs #subtitles .sub.sfx { display: none; }
 /* ---------- Touch ---------- */
 #touch { position: absolute; inset: 0; display: none; }
 body.touch #touch { display: block; }
-body:not(.playing) #touch { display: none; }
+body:not(.playing) #touch, body.paused #touch { display: none; }
 body.touch #crosshair { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
 #touch-move { position: absolute; left: 0; bottom: 0; width: 42%; height: 70%; }
 #touch-look { position: absolute; right: 0; top: 0; width: 58%; height: 100%; }
@@ -197,7 +197,6 @@ body.touch #crosshair { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
 .panel .sub { font-style: italic; color: #a9a59b; margin-bottom: 26px; }
 .panel p { margin: 0 0 12px; }
 .panel .small { font-size: .86em; color: #9d998f; }
-.panel .warn-box { border-left: 3px solid #8e2a2a; padding: 6px 0 6px 16px; margin: 14px 0 18px; }
 .menu-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; align-items: stretch; max-width: 380px; }
 .menu-buttons.row { flex-direction: row; flex-wrap: wrap; max-width: none; }
 .setting { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
@@ -208,7 +207,8 @@ body.touch #crosshair { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
 .setting input[type=checkbox] { width: 26px; height: 26px; accent-color: #d8d2c0; }
 .chapter-list { display: flex; flex-direction: column; gap: 8px; }
 .credits { text-align: center; }
-.credits .roll { animation: roll 70s linear forwards; }
+.credits .roll { animation: roll 45s linear forwards; }
+.credits .name { font-size: 1.4em; letter-spacing: .5px; color: #eee8da; }
 .credits h3 { font-family: var(--vcr); font-weight: normal; font-size: calc(22px * var(--text-scale)); letter-spacing: 2px; color: #8f8b81; margin: 28px 0 6px; }
 @keyframes roll { from { transform: translateY(40vh); } to { transform: translateY(-100%); } }
 
@@ -222,7 +222,6 @@ body.touch #crosshair { width: 6px; height: 6px; margin: -3px 0 0 -3px; }
   .panel { font-size: calc(14px * var(--text-scale)); line-height: 1.38; }
   .panel p { margin-bottom: 7px; }
   .panel .sub { margin-bottom: 12px; }
-  .panel .warn-box { margin: 8px 0 10px; padding: 2px 0 2px 12px; }
   .menu { padding-top: calc(10px + var(--safe-t)); padding-bottom: calc(10px + var(--safe-b)); }
   .menu-buttons { gap: 6px; margin-top: 10px; }
   .btn { font-size: calc(19px * var(--text-scale)); min-height: 40px; padding: 4px 14px; }

@@ -28,7 +28,10 @@ export default class Chapter7 extends Level {
     const wall = B.mat(0xffffff, T.wallpaper('#6a5f4c', '#5b513f', '#776b56'));
     const floor = B.mat(0xffffff, T.wood('#5e4632', 8));
     const ceil = B.mat(0xffffff, T.plaster('#7c7a74'));
-    B.room(this, { x0: -1, z0: -24, x1: 1, z1: 4, floor, wall, ceil, doors: [{ side: 's', at: 0, w: 1.0 }] });
+    // closed doors along the corridor sit in real openings in the walls (not inside them)
+    const sideDoors = [...Array(6)].map((_, i) => ({ side: i % 2 ? 'e' : 'w', at: -21 + i * 4 }));
+    B.room(this, { x0: -1, z0: -24, x1: 1, z1: 4, floor, wall, ceil, doors: [{ side: 's', at: 0, w: 1.0 }, ...sideDoors] });
+    for (const d of sideDoors) this.add(B.box(0.04, 2.1, 1.0, B.mat(0x0c0b0a), d.side === 'e' ? 1.04 : -1.04, 0, d.at)); // dark behind each door
     this.add(B.place(B.rug('#5a2e2e', 0.9, 26), 0, -10, 0));
     // closed doors along the corridor, empty frames
     for (let i = 0; i < 6; i++) {

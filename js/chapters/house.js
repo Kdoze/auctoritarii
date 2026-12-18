@@ -87,7 +87,7 @@ export function buildHouse(L, opts = {}) {
 
   // ---------------- Child / teen room
   const teen = variant === 'teen';
-  R.bed = put(B.bed(teen ? '#2e3440' : '#6a5aa0', { w: 0.9, l: 1.8, pattern: teen ? 'plain' : 'flower' }), -4.35, -7.05, 0);
+  R.bed = put(B.bed(teen ? '#2e3440' : '#6a5aa0', { w: 0.9, l: 1.8, pattern: teen ? 'plain' : 'flower' }), -4.35, -7.0, 0);
   R.childStand = put(B.nightstand('#7a5a3a'), -3.55, -7.72, 0);
   R.desk = put(B.desk('#7a5a3a', 1.1, 0.55), -4.66, -4.4, Math.PI / 2);
   R.deskChair = put(B.chair('#7a5a3a'), -4.0, -4.4, -Math.PI / 2, 0, true);
@@ -116,7 +116,7 @@ export function buildHouse(L, opts = {}) {
   R.lights.bath = L.light(0xf0f4ff, lightsOn.bath ? 2 : 0, 4, -2.5, 2.2, -1.5);
 
   // ---------------- Parents' room
-  R.parentsBed = put(B.bed('#8a7a6a', { w: 1.6, l: 2.0 }), -3.95, 2.0, -Math.PI / 2);
+  R.parentsBed = put(B.bed('#8a7a6a', { w: 1.6, l: 2.0 }), -3.9, 2.0, Math.PI / 2); // headboard against the west wall
   put(B.nightstand('#5a3e2a'), -4.72, 0.75, Math.PI / 2);
   put(B.nightstand('#5a3e2a'), -4.72, 3.25, Math.PI / 2);
   put(B.wardrobe('#4a3224', 1.4, 2.0), -2.2, 3.66, Math.PI);

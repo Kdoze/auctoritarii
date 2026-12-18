@@ -21,6 +21,8 @@ const SETTINGS_SCHEMA = [
   { k: 'sens', l: 'Sensibilidade da câmera', type: 'range', min: 0.3, max: 2.5, step: 0.05 },
   { k: 'invertY', l: 'Inverter eixo vertical', type: 'check' },
   { k: 'hud', l: 'Marcas de fita na tela', type: 'check' },
+  { k: 'fullscreen', l: 'Tela cheia', type: 'check', hint: 'No celular e no tablet, o jogo entra em tela cheia ao começar.' },
+  { k: 'vibrate', l: 'Vibração (celular)', type: 'check', touch: true },
 ];
 
 export class UI {
@@ -227,29 +229,16 @@ export class UI {
     return wrap;
   }
 
-  showWarning(onContinue) {
-    const m = this.menu(`
-      <h2>ANTES DE COMEÇAR</h2>
-      <p>Este jogo tem momentos de desconforto psicológico, pensamentos intrusivos e <b>crises de ansiedade</b>: sons abafados, respiração irregular, batimentos, vozes distantes e distorções visuais.</p>
-      <p>Não há violência gráfica nem sustos gratuitos. Nenhum efeito usa flashes intensos.</p>
-      <div class="warn-box">
-        <p>Você pode pausar a qualquer momento, reduzir a intensidade das crises, desligar efeitos visuais ou <b>pular</b> as sequências de ansiedade pelo menu de pausa — sem nenhuma penalidade.</p>
-        <p>Se em algum momento se sentir mal, faça uma pausa. Cuidar de si é mais importante do que terminar o jogo.</p>
-      </div>
-      <p class="small">Se precisar conversar com alguém: <b>CVV — 188</b> (ligação gratuita, 24h) · cvv.org.br</p>
-      <p class="small">Recomenda-se jogar com fones de ouvido, em um lugar tranquilo.</p>`);
-    this.buttons(m, [['Continuar', onContinue], ['Ajustes', () => this.showSettings(() => this.showWarning(onContinue))]], true);
-  }
-
   showMain({ onNew, onContinue, onChapters, canContinue, canChapters }) {
     const touch = this.game.input.touch;
+    const ios = /iPhone|iPod/.test(navigator.userAgent) && !window.navigator.standalone && !matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
     const controls = touch
       ? 'Lado esquerdo da tela: andar · Lado direito: olhar · Toque rápido ou ✋: interagir · II: pausa'
       : 'WASD ou setas: andar · Mouse: olhar · E ou clique: interagir (segure quando indicado) · Shift: passo mais rápido · Esc: pausa';
     const m = this.menu(`
       <h1>A CASA QUE<br>MORA EM MIM</h1>
-      <div class="sub">Mesmo depois de sair de casa, algumas pessoas continuam vivendo dentro dela.</div>
-      <p class="small">${controls}</p>`);
+      <p class="small">${controls}</p>
+      ${ios ? '<p class="small">Para jogar em tela cheia no iPhone: Compartilhar → Adicionar à Tela de Início, e abra o jogo pelo ícone.</p>' : ''}`);
     this.buttons(m, [
       [canContinue ? 'Continuar' : null, onContinue],
       ['Começar', onNew],
@@ -288,6 +277,7 @@ export class UI {
     const m = this.menu('<h2>AJUSTES</h2><div class="settings"></div>');
     const box = m.querySelector('.settings');
     for (const s of SETTINGS_SCHEMA) {
+      if (s.touch && !this.game.input.touch) continue;
       const row = document.createElement('div'); row.className = 'setting';
       const id = 'set-' + s.k;
       let input;
@@ -303,6 +293,7 @@ export class UI {
         setSetting(s.k, v);
         if (s.k.match(/master|music|sfx|voice|anxiety/)) this.game.audio.applySettings();
         if (s.k === 'pixel') this.game.renderer.lastH = 0;
+        if (s.k === 'fullscreen') this.game.fullscreen(v);
       });
     }
     this.buttons(m, [['Voltar', onBack]]);
@@ -313,15 +304,12 @@ export class UI {
     const m = this.menu(`
       <div class="credits"><div class="roll">
         <h1>A CASA QUE<br>MORA EM MIM</h1>
-        <div class="sub">Um jogo sobre crescer, culpa e o direito de existir.</div>
-        <h3>CONCEITO E NARRATIVA</h3><p>A partir do roteiro “A Casa Que Mora Em Mim”.</p>
-        <h3>DESENVOLVIMENTO</h3><p>Motor em JavaScript com three.js (licença MIT).<br>Toda a música e todos os sons são sintetizados em tempo real.<br>Nenhuma voz foi gravada: as palavras existem apenas como texto.</p>
-        <h3>FONTES</h3><p>VT323 e Caveat — SIL Open Font License.</p>
-        <h3>SE ESTA HISTÓRIA TOCOU EM ALGO SEU</h3>
-        <p>Você não está só. Reconhecer padrões leva tempo — e mudar também.<br>Conversar com um profissional de saúde mental pode ajudar.</p>
-        <p><b>CVV — 188</b> · ligação gratuita, 24 horas · cvv.org.br</p>
+        <h3>UM JOGO DE</h3><p class="name">Guilherme Oliveira</p>
+        <h3>ROTEIRO, DESIGN E DIREÇÃO</h3><p>Guilherme Oliveira</p>
+        <h3>FEITO COM</h3><p>three.js<br>fontes VT323 e Caveat</p>
         <h3>&nbsp;</h3>
         <p>Obrigado por jogar.</p>
+        <p class="small">© 2026 Guilherme Oliveira</p>
       </div></div>`);
     if (!final) m.querySelector('.roll').style.animation = 'none';
     this.buttons(m, [['Voltar ao menu', onBack]]);

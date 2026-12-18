@@ -52,7 +52,7 @@ export default class Prologue extends Level {
     this.shelf = B.place(B.shelf('#5a4030', 0.9, 1.6, true, 4), -0.6, -2.0, 0); this.add(this.shelf); this.solid(this.shelf);
     this.wardrobe = B.place(B.wardrobe('#4e3826'), -2.15, -1.2, Math.PI / 2); this.add(this.wardrobe); this.solid(this.wardrobe);
     this.desk = B.place(B.desk('#5a4030'), -1.0, 1.82, Math.PI); this.add(this.desk); this.solid(this.desk);
-    this.chair = B.place(B.chair(), -1.0, 1.2, Math.PI); this.add(this.chair);
+    this.chair = B.place(B.chair(), -1.0, 1.28, 0); this.add(this.chair);
     this.chairCol = this.solid(this.chair);
     this.lamp = B.place(B.lampShade(0xe8c890), -0.6, 1.9, 0, 0.76); this.add(this.lamp);
     this.lampLight = this.light(0xffc880, 2.4, 4, -0.6, 1.25, 1.85);
@@ -283,10 +283,10 @@ export default class Prologue extends Level {
       { kind: 'drawer', obj: this.stand, label: 'Fechar a gaveta', apply: () => { this.stand.userData.drawer.position.z = 0.33; }, undo: () => { this.stand.userData.drawer.position.z = 0.2; } },
       { kind: 'frame', obj: this.frame, label: 'Endireitar o quadro', apply: () => { this.frame.rotation.z = 0.13; }, undo: () => { this.frame.rotation.z = 0; } },
       { kind: 'bath', obj: this.bathSwitch, label: 'Apagar a luz do banheiro', apply: () => { this.setBathSilent(true); }, undo: null, thought: 'Eu apaguei essa luz. Não apaguei?' },
-      { kind: 'chair', obj: this.chair, label: 'Empurrar a cadeira', apply: () => { this.chair.position.z = 0.95; this.chair.rotation.y = Math.PI + 0.5; this.chairCol.enabled = false; }, undo: () => { this.chair.position.z = 1.2; this.chair.rotation.y = Math.PI; this.chairCol.enabled = true; } },
+      { kind: 'chair', obj: this.chair, label: 'Empurrar a cadeira', apply: () => { this.chair.position.z = 0.95; this.chair.rotation.y = 0.5; this.chairCol.enabled = false; }, undo: () => { this.chair.position.z = 1.28; this.chair.rotation.y = 0; this.chairCol.enabled = true; } },
       { kind: 'rug', obj: this.rug, label: 'Alinhar o tapete', apply: () => { this.rug.rotation.y = 0.18; }, undo: () => { this.rug.rotation.y = 0; } },
       { kind: 'shoes', obj: this.shoes, label: 'Alinhar os tênis', apply: () => { this.shoes.rotation.y = Math.PI / 2 + 0.6; }, undo: () => { this.shoes.rotation.y = Math.PI / 2; } },
-      { kind: 'stain', obj: this.rug, label: 'Limpar a mancha', hold: 1.2, apply: () => { this.stain = B.place(B.box(0.18, 0.004, 0.12, B.mat(0x2a221c), 0, 0, 0), 0.5, 0.0, 0.2, 0.013); this.add(this.stain); }, undo: () => { this.stain.visible = false; } },
+      { kind: 'stain', obj: this.rug, label: 'Limpar a mancha', hold: 1.2, apply: () => { this.stain = B.place(B.box(0.18, 0.004, 0.12, B.mat(0x2a221c, null, { decal: true }), 0, 0, 0), 0.5, 0.0, 0.2, 0.022); this.add(this.stain); }, undo: () => { this.stain.visible = false; } },
       { kind: 'lamp', obj: this.lamp, label: 'Apagar a luminária', apply: () => { this.setLampSilent(true); }, undo: null, thought: 'Ela estava apagada…' },
     ];
   }

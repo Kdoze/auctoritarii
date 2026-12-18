@@ -61,7 +61,7 @@ export default class Epilogue extends Level {
     const walk = B.mat(0xffffff, T.concrete('#6a6a6c'));
     const grass = B.mat(0xffffff, T.grass());
     this.add(B.box(7, 0.02, 120, asphalt, 0, -0.02, -50, 4));
-    for (let z = 8; z > -100; z -= 4) this.add(B.box(0.12, 0.005, 1.6, B.mat(0xb8b49a), 0, 0.0, z));
+    for (let z = 8; z > -100; z -= 4) this.add(B.box(0.12, 0.008, 1.6, B.mat(0xb8b49a, null, { decal: true }), 0, 0.0, z));
     for (const sx of [-1, 1]) {
       this.add(B.box(2, 0.03, 120, walk, sx * 4.5, -0.01, -50, 2));
       this.add(B.box(20, 0.02, 130, grass, sx * 15.5, -0.03, -50, 3));

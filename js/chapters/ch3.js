@@ -55,7 +55,7 @@ export default class Chapter3 extends Level {
     // table in segments
     this.segs = [];
     const top = B.mat(0xffffff, T.wood('#3a2418', 8));
-    const cloth = B.mat(0xffffff, T.fabric('#6a5a50'));
+    const cloth = B.mat(0xffffff, T.fabric('#6a5a50'), { decal: true });
     for (let i = 0; i < 26; i++) {
       const g = new THREE.Group();
       g.add(B.box(1.2, 0.05, SEG + 0.002, top, 0, 0.73, 0, 1));

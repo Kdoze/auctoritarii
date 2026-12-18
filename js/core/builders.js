@@ -7,12 +7,14 @@ const matCache = new Map();
 
 /** Lit PS1 material. `tex` may be a texture or null. `scale` = metres per texture tile. */
 export function mat(color = 0xffffff, tex = null, opts = {}) {
-  const key = !opts.unique && [color, tex ? tex.uuid : '-', opts.emissive || 0, opts.side || 0, opts.transparent || 0, opts.opacity || 1].join('|');
+  const key = !opts.unique && [color, tex ? tex.uuid : '-', opts.emissive || 0, opts.side || 0, opts.transparent || 0, opts.opacity || 1, opts.decal ? 'd' : ''].join('|');
   if (key && matCache.has(key)) return matCache.get(key);
   const m = psx(new THREE.MeshLambertMaterial({
     color, map: tex || null, emissive: opts.emissive || 0x000000, side: opts.side || THREE.FrontSide,
     transparent: !!opts.transparent, opacity: opts.opacity ?? 1, depthWrite: opts.depthWrite ?? true,
   }));
+  // things lying flat on another surface (rugs, stains, road paint) always win the depth test
+  if (opts.decal) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -6; }
   if (key) matCache.set(key, m);
   return m;
 }
@@ -39,9 +41,14 @@ export function worldUV(geo, scale = 1) {
   return geo;
 }
 
+// Large faces are split into ~1 m pieces: with PS1 vertex snapping a single huge polygon
+// (a floor, a wall, a road) would make the whole surface swim and fight with what lies on it.
+const seg = (n) => (n > 1.6 ? Math.min(48, Math.ceil(n / 1.2)) : 1);
+export function boxGeo(w, h, d) { return new THREE.BoxGeometry(w, h, d, seg(w), seg(h), seg(d)); }
+
 /** Box with bottom at y. Returns mesh. */
 export function box(w, h, d, material, x = 0, y = 0, z = 0, uvScale = 0) {
-  const g = new THREE.BoxGeometry(w, h, d);
+  const g = boxGeo(w, h, d);
   if (uvScale) { g.translate(x, y + h / 2, z); worldUV(g, uvScale); g.translate(-x, -(y + h / 2), -z); }
   const m = new THREE.Mesh(g, material);
   m.position.set(x, y + h / 2, z);
@@ -55,7 +62,7 @@ export function cyl(rt, rb, h, material, x = 0, y = 0, z = 0, seg = 8) {
 }
 
 export function plane(w, h, material, x = 0, y = 0, z = 0, ry = 0) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), material);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h, seg(w), seg(h)), material);
   m.position.set(x, y, z); m.rotation.y = ry;
   return m;
 }
@@ -76,11 +83,11 @@ export function room(level, { x0, z0, x1, z1, h = 2.6, floor, wall, ceil, doors 
   const g = new THREE.Group();
   const W = x1 - x0, D = z1 - z0;
   if (floor) {
-    const f = new THREE.Mesh(worldUV(new THREE.BoxGeometry(W, 0.05, D).translate(x0 + W / 2, -0.025, z0 + D / 2), floorScale), floor);
+    const f = new THREE.Mesh(worldUV(boxGeo(W, 0.05, D).translate(x0 + W / 2, -0.025, z0 + D / 2), floorScale), floor);
     g.add(f);
   }
   if (ceil) {
-    const c = new THREE.Mesh(worldUV(new THREE.BoxGeometry(W, 0.05, D).translate(x0 + W / 2, h + 0.025, z0 + D / 2), 1), ceil);
+    const c = new THREE.Mesh(worldUV(boxGeo(W, 0.05, D).translate(x0 + W / 2, h + 0.025, z0 + D / 2), 1), ceil);
     g.add(c);
   }
   const bbMat = mat(baseboard);
@@ -99,11 +106,11 @@ export function room(level, { x0, z0, x1, z1, h = 2.6, floor, wall, ceil, doors 
     for (const [a, b, d] of segs) {
       if (b - a > 0.001) {
         const len = b - a, mid = (a + b) / 2;
-        const geo = s.axis === 'x' ? new THREE.BoxGeometry(len, h, t) : new THREE.BoxGeometry(t, h, len);
+        const geo = s.axis === 'x' ? boxGeo(len, h, t) : boxGeo(t, h, len);
         const px = s.axis === 'x' ? mid : s.fixed, pz = s.axis === 'x' ? s.fixed : mid;
         geo.translate(px, h / 2, pz); worldUV(geo, wallScale);
         g.add(new THREE.Mesh(geo, wall));
-        const bb = s.axis === 'x' ? new THREE.BoxGeometry(len, 0.1, t + 0.02) : new THREE.BoxGeometry(t + 0.02, 0.1, len);
+        const bb = s.axis === 'x' ? boxGeo(len, 0.1, t + 0.02) : boxGeo(t + 0.02, 0.1, len);
         bb.translate(px, 0.05, pz); g.add(new THREE.Mesh(bb, bbMat));
         if (s.axis === 'x') level.addCollider(a, s.fixed - t / 2, b, s.fixed + t / 2);
         else level.addCollider(s.fixed - t / 2, a, s.fixed + t / 2, b);
@@ -401,7 +408,7 @@ export function note(lines, opts = {}) {
 }
 
 export function paper(kind = 'lines', seedN = 1, w = 0.21, d = 0.28) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(0xffffff, paperTexture(kind, seedN), { side: THREE.DoubleSide }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mat(0xffffff, paperTexture(kind, seedN), { side: THREE.DoubleSide, decal: true }));
   m.rotation.x = -Math.PI / 2;
   return m;
 }
@@ -420,7 +427,7 @@ export function plant(potColor = 0x8a5a3a, leaf = 0x3f6a3a, h = 0.6) {
 }
 
 export function rug(color = '#6a3a3a', w = 1.6, d = 1.1) {
-  const m = box(w, 0.012, d, mat(0xffffff, T.carpet(color)), 0, 0, 0);
+  const m = box(w, 0.02, d, mat(0xffffff, T.carpet(color), { decal: true }), 0, 0.001, 0);
   return m;
 }
 
@@ -604,8 +611,8 @@ export function houseFacade(w = 7, d = 7, wallColor = '#8a8478', roof = true, se
   }
   const lit = (seedN * 7) % 5 === 0;
   const wmat = basic(lit ? 0xd8b070 : 0x1a2030);
-  for (const x of [-w / 4, w / 4]) g.add(plane(0.9, 0.9, wmat, x, 1.6, d / 2 + 0.01));
-  g.add(plane(0.9, 2.0, mat(0x4a3428), 0, 1.0, d / 2 + 0.01));
+  for (const x of [-w / 4, w / 4]) g.add(plane(0.9, 0.9, wmat, x, 1.6, d / 2 + 0.03));
+  g.add(plane(0.9, 2.0, mat(0x4a3428), 0, 1.0, d / 2 + 0.03));
   return g;
 }
 
@@ -615,4 +622,51 @@ export function fence(len = 6, color = 0xcfc8b8) {
   for (let x = -len / 2; x <= len / 2; x += 0.25) g.add(box(0.06, 0.8, 0.03, m, x, 0, 0));
   g.add(box(len, 0.06, 0.04, m, 0, 0.55, 0.02), box(len, 0.06, 0.04, m, 0, 0.2, 0.02));
   return g;
+}
+
+/**
+ * Merge every mesh under `root` into one mesh per material (static scenery only).
+ * Multi-material boxes are split by face group. Returns the merged meshes.
+ */
+export function mergeByMaterial(root) {
+  root.updateMatrixWorld(true);
+  const buckets = new Map();
+  const nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const geo = o.geometry, P = geo.attributes.position, N = geo.attributes.normal, U = geo.attributes.uv;
+    const idx = geo.index ? geo.index.array : null;
+    const count = idx ? idx.length : P.count;
+    const groups = geo.groups.length ? geo.groups : [{ start: 0, count, materialIndex: 0 }];
+    nm.getNormalMatrix(o.matrixWorld);
+    for (const g of groups) {
+      const m = Array.isArray(o.material) ? o.material[g.materialIndex] : o.material;
+      if (!m) continue;
+      let b = buckets.get(m);
+      if (!b) buckets.set(m, (b = { pos: [], nor: [], uv: [], idx: [] }));
+      const remap = new Map();
+      for (let i = g.start; i < g.start + g.count; i++) {
+        const vi = idx ? idx[i] : i;
+        let ni = remap.get(vi);
+        if (ni === undefined) {
+          ni = b.pos.length / 3; remap.set(vi, ni);
+          v.fromBufferAttribute(P, vi).applyMatrix4(o.matrixWorld); b.pos.push(v.x, v.y, v.z);
+          v.fromBufferAttribute(N, vi).applyMatrix3(nm).normalize(); b.nor.push(v.x, v.y, v.z);
+          if (U) b.uv.push(U.getX(vi), U.getY(vi)); else b.uv.push(0, 0);
+        }
+        b.idx.push(ni);
+      }
+    }
+  });
+  const out = [];
+  for (const [m, b] of buckets) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
+    g.setIndex(b.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(b.idx, 1) : new THREE.Uint16BufferAttribute(b.idx, 1));
+    g.computeBoundingSphere();
+    out.push(new THREE.Mesh(g, m));
+  }
+  return out;
 }

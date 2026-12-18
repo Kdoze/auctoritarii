@@ -9,7 +9,9 @@ export const psxUniforms = {
   uPTime: { value: 0 },
   uStretch: { value: 0 }, // anxiety: space recedes, corridors grow
   uBreathe: { value: 0 }, // anxiety: walls slowly breathe
+  uFwd: { value: new THREE.Vector3(0, 0, -1) }, // horizontal forward, in view space
 };
+const _fw = new THREE.Vector3();
 
 /** Patch a built-in material so vertices snap to a coarse grid (PS1 wobble). */
 export function psx(material) {
@@ -19,13 +21,15 @@ export function psx(material) {
     shader.uniforms.uPTime = psxUniforms.uPTime;
     shader.uniforms.uStretch = psxUniforms.uStretch;
     shader.uniforms.uBreathe = psxUniforms.uBreathe;
+    shader.uniforms.uFwd = psxUniforms.uFwd;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform vec2 uSnap;\nuniform float uSnapOn;\nuniform float uPTime;\nuniform float uStretch;\nuniform float uBreathe;')
+      .replace('#include <common>', '#include <common>\nuniform vec2 uSnap;\nuniform float uSnapOn;\nuniform float uPTime;\nuniform float uStretch;\nuniform float uBreathe;\nuniform vec3 uFwd;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         if (uStretch > 0.001 || uBreathe > 0.001) {
-          float dz = -mvPosition.z;
-          // what is far gets farther: the room stretches away from you
-          mvPosition.z -= uStretch * max(0.0, dz - 1.2) * 0.85;
+          // what is ahead gets farther: the room stretches away from you, always along the
+          // horizontal (looking up or down must not bend the floor or the ceiling)
+          float dz = max(0.0, dot(mvPosition.xyz, uFwd));
+          mvPosition.xyz += uFwd * (uStretch * max(0.0, dz - 1.2) * 0.85);
           // and the space breathes, slowly and unevenly
           mvPosition.xy *= 1.0 + uBreathe * 0.02 * sin(uPTime * 1.25 + dz * 0.9) * (0.6 + 0.4 * sin(uPTime * 0.37));
           gl_Position = projectionMatrix * mvPosition;
@@ -280,6 +284,13 @@ export class Renderer {
     psxUniforms.uPTime.value = time;
     psxUniforms.uStretch.value = this.stretch;
     psxUniforms.uBreathe.value = this.breathe;
+    if (camera && this.stretch > 0.001) {
+      camera.updateMatrixWorld();
+      _fw.set(0, 0, -1).applyQuaternion(camera.quaternion); _fw.y = 0;
+      if (_fw.lengthSq() < 1e-6) _fw.set(0, 0, -1);
+      _fw.normalize().transformDirection(camera.matrixWorldInverse);
+      psxUniforms.uFwd.value.copy(_fw);
+    }
     psxUniforms.uSnapOn.value = Math.max(0, 1 - c * 1.6) * (settings.pixel === 'nitido' ? 0.5 : 1);
 
     this.gl.setRenderTarget(this.rt);

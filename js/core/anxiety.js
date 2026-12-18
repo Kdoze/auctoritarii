@@ -34,7 +34,7 @@ export class Anxiety {
     r.desat = 0.12 + L * 0.45;
     a.setMuffle(L * 0.9);
     p.speedMul = 1 - L * 0.5;
-    p.fovOffset = -L * 9 + (settings.sway ? Math.sin(this.time * 0.6) * L * 2.5 : 0);
+    p.fovOffset = -L * 8 + (settings.sway ? Math.sin(this.time * 0.6) * L * 1.2 : 0);
     p.roll = settings.sway ? Math.sin(this.time * 0.37) * 0.025 * L : 0;
     g.holdExtra = L * 0.9;
     // stronger attacks: the world narrows, doubles, smears and stretches away
@@ -56,6 +56,8 @@ export class Anxiety {
         const v = Math.min(0.55, 0.12 + L * 0.5);
         a.thump(v); a.thump(v * 0.7, 0.24);
         this.pulse = 1;
+        // on phones, the strongest moments are felt in the hand too
+        if (settings.vibrate && L > 0.55 && document.body.classList.contains('touch') && navigator.vibrate) { try { navigator.vibrate([22, 200, 14]); } catch (e) { /* ignore */ } }
         this.heartT = 1.15 - L * 0.55;
       }
     }

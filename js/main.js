@@ -1,6 +1,6 @@
 // A CASA QUE MORA EM MIM — bootstrap, main loop and chapter flow.
 import * as THREE from './three.js';
-import { loadSettings, onSettings } from './core/settings.js';
+import { loadSettings, onSettings, settings } from './core/settings.js';
 import { S, saveProgress, loadProgress, resetProgress } from './core/state.js';
 import { Renderer } from './core/renderer.js';
 import { AudioEngine } from './core/audio.js';
@@ -64,31 +64,60 @@ class Game {
     if (!this.modal) document.body.classList.remove('modal');
     if (!this.modal && this.state === 'playing') this.relock();
   }
-  relock() { if (!this.input.touch && !this.input.noLock && !this.input.locked) this.input.requestLock(); }
+  relock() {
+    if (this.input.touch && settings.fullscreen) this.fullscreen(true);
+    if (!this.input.touch && !this.input.noLock && !this.input.locked) this.input.requestLock();
+  }
+
+  // Fullscreen needs a tap or click to be allowed, so this is called from button handlers.
+  // (iPhone Safari has no fullscreen for pages: there the main menu suggests "Adicionar à Tela de Início".)
+  fullscreen(on) {
+    const d = document, el = d.documentElement;
+    const active = d.fullscreenElement || d.webkitFullscreenElement;
+    try {
+      if (on && !active) {
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        if (!req) return;
+        const p = req.call(el, { navigationUI: 'hide' });
+        const lock = () => { try { const o = screen.orientation; if (this.input.touch && o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) { /* not supported */ } };
+        if (p && p.then) p.then(lock, () => {}); else lock();
+      } else if (!on && active) {
+        const ex = d.exitFullscreen || d.webkitExitFullscreen;
+        if (ex) { const p = ex.call(d); if (p && p.catch) p.catch(() => {}); }
+      }
+    } catch (e) { /* not allowed here */ }
+  }
 
   boot() {
     this.renderer.fade = 0.55;
     this.ui.fade(0, 0.01);
     this.ui.vhs(false);
-    this.ui.showWarning(() => {
+    // audio can only start after the first touch, click or key
+    const wake = () => {
       this.audio.init();
-      this.menuHiss = this.audio.loop('hiss', null, 0.025);
-      const params = new URLSearchParams(location.search);
-      const cap = params.get('cap');
-      if (cap !== null && CHAPTERS[+cap]) { loadProgress(); this.relock(); this.startChapter(+cap); return; }
-      this.showMain();
-    });
+      if (this.input.touch && settings.fullscreen) this.fullscreen(true);
+      if (!this.menuHiss && this.state === 'menu') this.menuHiss = this.audio.loop('hiss', null, 0.025);
+      if (this.audio.ctx && this.audio.ctx.state === 'running') for (const ev of WAKE) window.removeEventListener(ev, wake, true);
+    };
+    const WAKE = ['pointerdown', 'touchend', 'click', 'keydown'];
+    for (const ev of WAKE) window.addEventListener(ev, wake, true);
+    const cap = new URLSearchParams(location.search).get('cap');
+    this.directChapter = cap !== null && CHAPTERS[+cap] ? +cap : null;
+    this.showMain();
   }
 
   showMain() {
     this.state = 'menu';
+    document.body.classList.remove('paused');
     document.body.classList.remove('playing');
     this.ui.vhs(false); this.ui.setObjective(null); this.ui.prompt(null);
     this.renderer.fade = 0.55; this.renderer.clarity = 0;
     this.scene.background = new THREE.Color(0x000000);
-    const cur = loadProgress();
+    let cur = loadProgress();
+    const direct = this.directChapter !== null; // ?cap=N opens straight on that chapter
+    if (direct) { cur = this.directChapter; this.directChapter = null; }
     this.ui.showMain({
-      canContinue: cur !== null && cur !== undefined && cur > 0,
+      canContinue: direct || (cur !== null && cur !== undefined && cur > 0),
       canChapters: S.reached > 0,
       onNew: () => { this.relock(); resetProgress(true); this.startChapter(0); },
       onContinue: () => { this.relock(); this.startChapter(cur); },
@@ -109,6 +138,7 @@ class Game {
 
   async startChapter(i, { title = true } = {}) {
     this.ui.clearMenus();
+    document.body.classList.remove('paused');
     if (this.menuHiss) { this.menuHiss.stop(1); this.menuHiss = null; }
     this.state = 'loading';
     document.body.classList.add('playing');
@@ -144,7 +174,7 @@ class Game {
     if (this.chapter === 0 && i === 1) {
       this.unloadLevel();
       this.audio.setMood({ drone: 0.25, tape: 0.5 }, 2);
-      await this.ui.titleCard({ t1: 'A CASA QUE MORA EM MIM', t2: 'Mesmo depois de sair de casa, algumas pessoas continuam vivendo dentro dela.', hold: 4.5 });
+      await this.ui.titleCard({ t1: 'A CASA QUE MORA EM MIM', hold: 3.5 });
     }
     if (i >= CHAPTERS.length) { this.unloadLevel(); this.credits(); return; }
     this.startChapter(i);
@@ -165,6 +195,7 @@ class Game {
   pause() {
     if (this.state !== 'playing') return;
     this.state = 'paused';
+    document.body.classList.add('paused');
     this.input.releaseLock();
     this.input.resetTransient();
     this.audio.suspend();
@@ -182,6 +213,7 @@ class Game {
   }
 
   resume() {
+    document.body.classList.remove('paused');
     this.ui.clearMenus();
     this.state = 'playing';
     this.audio.resume();

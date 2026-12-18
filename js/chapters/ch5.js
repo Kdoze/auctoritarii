@@ -34,7 +34,7 @@ export default class Chapter5 extends Level {
     this.thoughts.setDistinct(0.8);
     this.audio.setMood({ drone: 0.28, tape: 0.55, piano: 0.14, dissonance: 0.85, melody: 0.35, hope: 0 }, 4);
     const H = this.H = buildHouse(this, {
-      variant: 'child', scale: 0.62, lockParents: true, frontLocked: true, northMirror: true,
+      variant: 'child', scale: 0.9, lockParents: true, frontLocked: true, northMirror: true, // a little smaller than remembered
       lightsOn: { hall: true, child: true, kitchen: false, living: false, bath: false },
     });
     H.lights.hall.intensity = 1.6;
@@ -72,7 +72,7 @@ export default class Chapter5 extends Level {
       if (g.holdTarget && g.holdT > 0 && Math.floor(this.time * 4) !== this.lw) { this.lw = Math.floor(this.time * 4); this.audio.wipe({ x: 0, y: 1.5, z: -7.8 }); }
     });
 
-    this.player.spawn(0, 3.2, 0, 1.74);
+    this.player.spawn(0, 3.2, 0, 1.68);
     this.player.speed = 1.6;
   }
 

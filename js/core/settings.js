@@ -17,6 +17,8 @@ const defaults = {
   sens: 1,
   invertY: false,
   hud: true,
+  fullscreen: true,  // phones and tablets: open in fullscreen when playing
+  vibrate: true,
 };
 
 export const settings = { ...defaults };

@@ -4,6 +4,7 @@ import { Level } from '../core/level.js';
 import * as B from '../core/builders.js';
 import { S, nudge } from '../core/state.js';
 import { buildHouse } from './house.js';
+import { T } from '../core/textures.js';
 
 export default class Chapter2 extends Level {
   build() {
@@ -21,9 +22,8 @@ export default class Chapter2 extends Level {
     this.light(0xa8b0bc, 1.6, 8, 0, 2.2, -3);
     this.doorLight = this.light(0xe8ecf0, 0, 8, 0, 1.6, 5);
 
-    // outside the front door: bright, grey, unknown
-    const outside = B.box(6, 4, 0.1, B.basic(0xd8dce0, null, { fog: false }), 0, -0.5, 9);
-    this.add(outside, B.box(6, 0.05, 6, B.mat(0x6a6c70), 0, -0.04, 7));
+    // outside the front door: a quiet street on a grey Saturday afternoon
+    this.buildStreet();
     this.addCollider(-3, 9, 3, 9.2); this.addCollider(-3.1, 4, -0.6, 9); this.addCollider(0.6, 4, 3.1, 9);
 
     this.tasks = { clothes: false, message: false, food: false, leave: false };
@@ -193,11 +193,153 @@ export default class Chapter2 extends Level {
     fd.open();
     this.doorLight.intensity = 3.5;
     this.loop('wind', { x: 0, y: 1.5, z: 6 }, 0.06);
+    this.loop('car', { x: 30, y: 1, z: 20 }, 0.03, { f: 52 }); // traffic somewhere far away
+    this.sfx('[a rua, lá fora]', 3);
     await this.say('Sempre esteve.', { kind: 'narr' });
     this.trigger(-1, 4.4, 1, 9, async () => {
       this.player.canMove = false;
       await this.seq([['É estranho.', { kind: 'narr' }], ['Eu posso fazer isso.', { kind: 'self' }], ['Então por que parece que estou fazendo algo errado?', { kind: 'cond', intensity: 2 }]], 0.3);
       this.finish();
+    });
+  }
+
+  // Overcast light has no direction, so the outside is unlit and shaded per face
+  // (tops brighter than sides). That keeps the house's own lights out of it.
+  buildStreet() {
+    const cache = new Map();
+    const om = (color, tex, k = 1, decal = false) => {
+      const key = `${color}|${tex ? tex.uuid : '-'}|${k}|${decal}`;
+      if (!cache.has(key)) {
+        const m = B.basic(new THREE.Color(color).multiplyScalar(k), tex || null);
+        if (decal) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -6; }
+        cache.set(key, m);
+      }
+      return cache.get(key);
+    };
+    // box with bottom at y; faces: +x, -x, +y, -y, +z, -z
+    const ob = (w, h, d, color, tex, x, y, z, uv = 0, decal = false) => {
+      const m = B.box(w, h, d, om(color, tex, 1, decal), x, y, z, uv);
+      m.material = [om(color, tex, 0.74, decal), om(color, tex, 0.74, decal), om(color, tex, 1, decal), om(color, tex, 0.45, decal), om(color, tex, 0.86, decal), om(color, tex, 0.62, decal)];
+      G.add(m);
+      return m;
+    };
+    const G = new THREE.Group(); // static scenery, merged at the end
+    const conc = T.concrete('#8a8a86'), asphalt = T.asphalt(), grass = T.grass();
+
+    // sky: low, even, white-grey
+    this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(90, 20, 10), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `varying vec3 vDir; void main(){ float h = clamp(normalize(vDir).y, -1.0, 1.0);
+        vec3 hor = vec3(0.79, 0.80, 0.82), top = vec3(0.56, 0.59, 0.63), bot = vec3(0.46, 0.47, 0.49);
+        vec3 c = h > 0.0 ? mix(hor, top, pow(h, 0.6)) : mix(hor, bot, pow(-h, 0.4));
+        gl_FragColor = vec4(c, 1.0); }`,
+    }));
+    this.skyDome.position.set(0, 0, 20);
+    this.skyDome.frustumCulled = false; this.skyDome.renderOrder = -1;
+    this.add(this.skyDome);
+
+    // porch, step and the path to the gate
+    ob(2.8, 0.15, 1.4, 0x9a9a94, conc, 0, -0.15, 4.72, 1);
+    ob(1.6, 0.15, 0.42, 0x9a9a94, conc, 0, -0.3, 5.62, 1);
+    ob(1.1, 0.02, 6.2, 0x8e8e88, conc, 0, -0.3, 8.9, 1, true);
+    for (let z = 6.4; z < 12; z += 0.62) ob(1.1, 0.004, 0.02, 0x4a4a46, null, 0, -0.278, z, 0, true); // joints in the path
+    // porch lamp beside the door (off: it is daytime)
+    ob(0.16, 0.24, 0.12, 0x2a2a2a, null, 0.85, 1.95, 4.06);
+    ob(0.12, 0.16, 0.06, 0xd8d4c4, null, 0.85, 1.99, 4.14);
+    // front yard
+    ob(24, 0.05, 8.4, 0xd8dcd0, grass, 0, -0.35, 8.2, 2);
+    // hedges on both sides and a low fence with an open gate
+    ob(0.9, 1.5, 8.2, 0x8a9a80, grass, -6.2, -0.3, 8.1, 1);
+    ob(0.9, 1.5, 8.2, 0x8a9a80, grass, 8.2, -0.3, 8.1, 1);
+    for (const [a, b] of [[-5.75, -0.6], [0.6, 7.75]]) {
+      const len = b - a, mid = (a + b) / 2;
+      for (let x = a + 0.05; x <= b; x += 0.22) ob(0.06, 0.82, 0.03, 0xd6d0c2, null, x, -0.3, 12.15);
+      ob(len, 0.06, 0.04, 0xd6d0c2, null, mid, 0.25, 12.18); ob(len, 0.06, 0.04, 0xd6d0c2, null, mid, -0.08, 12.18);
+    }
+    const gate = new THREE.Group();
+    for (let x = 0.05; x < 1.15; x += 0.22) gate.add(Object.assign(B.box(0.06, 0.8, 0.03, om(0xd6d0c2, null, 0.86), x, 0, 0)));
+    gate.add(B.box(1.15, 0.06, 0.04, om(0xd6d0c2, null, 0.86), 0.57, 0.55, 0));
+    gate.position.set(-0.6, -0.3, 12.15); gate.rotation.y = -1.1; G.add(gate);
+    // mailbox
+    ob(0.08, 1.0, 0.08, 0x4a3a2e, null, 1.25, -0.3, 11.75);
+    ob(0.3, 0.24, 0.44, 0x7a2e2a, null, 1.25, 0.7, 11.75);
+
+    // sidewalks, curb and the street
+    ob(80, 0.08, 2.4, 0xa8a8a2, conc, 0, -0.3, 13.42, 1.2);
+    ob(80, 0.14, 0.16, 0x9c9c96, conc, 0, -0.36, 14.7, 1);
+    ob(80, 0.05, 6.6, 0xb8b8bc, asphalt, 0, -0.4, 18.1, 3);
+    ob(80, 0.14, 0.16, 0x9c9c96, conc, 0, -0.36, 21.5, 1);
+    ob(80, 0.08, 2.4, 0xa8a8a2, conc, 0, -0.3, 22.78, 1.2);
+    for (let x = -36; x < 36; x += 4.5) ob(1.8, 0.006, 0.1, 0xb4b09a, null, x, -0.35, 18.1, 0, true);
+    ob(160, 0.05, 70, 0xc8ccc0, grass, 0, -0.35, 59, 3);
+
+    // a parked car, nose towards the right
+    const car = (x, z, color) => {
+      ob(4.0, 0.62, 1.72, color, null, x, -0.08, z);
+      ob(2.2, 0.5, 1.56, color, null, x - 0.25, 0.54, z);
+      ob(2.24, 0.36, 1.58, 0x2c3238, null, x - 0.25, 0.6, z); // glass band
+      for (const dx of [-1.3, 1.3]) for (const dz of [-0.8, 0.8]) {
+        const w = B.cyl(0.3, 0.3, 0.2, om(0x1a1a1a, null, 0.8), 0, 0, 0, 10);
+        w.rotation.x = Math.PI / 2; w.position.set(x + dx, -0.06, z + dz); G.add(w);
+      }
+      ob(0.04, 0.12, 0.3, 0xe8e0c8, null, x + 2.0, 0.24, z - 0.58); ob(0.04, 0.12, 0.3, 0xe8e0c8, null, x + 2.0, 0.24, z + 0.58);
+      this.addCollider(x - 2, z - 0.9, x + 2, z + 0.9);
+    };
+    car(-6.2, 16.0, 0x4a5a6c);
+    car(13.5, 20.2, 0x7a6a58);
+
+    // street lamps (off)
+    for (const x of [-9.5, 11]) {
+      ob(0.12, 4.4, 0.12, 0x44464a, null, x, -0.3, 14.3);
+      ob(0.08, 0.06, 0.9, 0x44464a, null, x, 4.0, 14.7);
+      ob(0.2, 0.08, 0.36, 0xb8b4a8, null, x, 3.92, 15.05);
+    }
+
+    // the houses across the street
+    const facade = (x, z, w, d, wall, roofC, seed) => {
+      ob(w, 3.0, d, wall, T.plaster('#9a968c'), x, -0.3, z, 2);
+      const r = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.76, 1.6, 4), om(roofC, T.roof(), 0.9));
+      r.rotation.y = Math.PI / 4; r.position.set(x, 3.5, z); r.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d)); G.add(r);
+      const front = z - d / 2 - 0.03;
+      for (const dx of [-w / 4, w / 4]) {
+        ob(1.0, 1.0, 0.04, 0xe8e4da, null, x + dx, 1.05, front - 0.02);
+        ob(0.86, 0.86, 0.04, seed % 3 === 1 ? 0x6a6a5c : 0x3e4650, null, x + dx, 1.12, front - 0.05);
+        ob(0.04, 0.86, 0.04, 0xe8e4da, null, x + dx, 1.12, front - 0.08);
+      }
+      ob(0.95, 2.05, 0.06, [0x4a3428, 0x2e3a44, 0x5a2a26, 0x3a3a30][seed % 4], null, x + (seed % 2 ? -0.4 : 0.4), -0.3, front - 0.02);
+      ob(1.6, 0.15, 0.8, 0x9a9a94, conc, x + (seed % 2 ? -0.4 : 0.4), -0.3, front - 0.42, 1);
+    };
+    const walls = [0xb8b0a0, 0xa4acb0, 0xc0b49c, 0x9ea898, 0xb4a8a0, 0xa8a4b4];
+    [[-19, 9], [-9.5, 8], [0, 9], [10, 8], [19.5, 9], [29, 8]].forEach(([x, w], i) => {
+      facade(x, 30, w, 7.5, walls[i % walls.length], i % 2 ? 0x6a4038 : 0x504848, i);
+      const f = 26.2;
+      for (let fx = x - w / 2; fx <= x + w / 2; fx += 0.24) if (Math.abs(fx - x - (i % 2 ? -0.4 : 0.4)) > 0.7) ob(0.05, 0.7, 0.03, 0xccc6b8, null, fx, -0.3, f);
+    });
+    // trees: between the houses and further back
+    const tree = (x, z, h, k = 1) => {
+      ob(0.22, h * 0.42, 0.22, 0x4a3a2c, null, x, -0.3, z);
+      for (const [r, hh, y] of [[h * 0.3, h * 0.62, h * 0.32], [h * 0.22, h * 0.46, h * 0.62]]) {
+        const c = new THREE.Mesh(new THREE.ConeGeometry(r, hh, 7), om(0x6a7a5c, null, 0.82 * k));
+        c.position.set(x, y - 0.3 + hh / 2, z); G.add(c);
+      }
+    };
+    tree(-14.2, 26.8, 5.2); tree(5.1, 27.2, 4.6); tree(24.6, 26.6, 5.6); tree(-3.6, 10.2, 3.2, 0.9);
+    for (let i = 0; i < 16; i++) tree(-42 + i * 5.6 + (i % 3) * 1.7, 40 + (i % 4) * 4, 6 + (i % 3) * 1.5, 0.92);
+
+    this.add(...B.mergeByMaterial(G));
+
+    // the day comes in only when the door opens
+    this.outsideK = 0;
+    const fog = this.game.scene.fog, bg = this.game.scene.background;
+    const fogIn = fog.color.clone(), fogOut = new THREE.Color(0xb9bdc2);
+    const nearIn = fog.near, farIn = fog.far;
+    this.onUpdate((dt) => {
+      if (!this.H.doors.front.isOpen && this.outsideK <= 0) return;
+      this.outsideK = Math.min(1, this.outsideK + dt / 2.5);
+      const k = this.outsideK * this.outsideK * (3 - 2 * this.outsideK);
+      fog.color.copy(fogIn).lerp(fogOut, k); bg.copy(fog.color);
+      fog.near = nearIn + (12 - nearIn) * k; fog.far = farIn + (70 - farIn) * k;
     });
   }
 

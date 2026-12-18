@@ -1,8 +1,8 @@
 # A CASA QUE MORA EM MIM
 
-> *Mesmo depois de sair de casa, algumas pessoas continuam vivendo dentro dela.*
+Um jogo de **Guilherme Oliveira**.
 
-Um jogo em primeira pessoa de horror psicológico e narrativa introspectiva. Uma casa, as regras
+Terror psicológico e narrativa introspectiva em primeira pessoa. Uma casa, as regras
 coladas na geladeira, as vozes atrás das portas, o telefone que vibra em cima da mesa — e os
 pensamentos que ela nem sabe se são dela.
 
@@ -17,10 +17,7 @@ pontuação ou energia.
 
 O jogo tem momentos de desconforto psicológico, pensamentos intrusivos e crises de ansiedade. Não há
 violência gráfica, sangue ou sustos gratuitos. As sequências de ansiedade podem ser **reduzidas**
-(Configurações → Crises de ansiedade) ou **puladas sem penalidade** pelo menu de pausa.
-
-Se você estiver passando por um momento difícil, o **CVV** atende gratuitamente, 24h, pelo
-telefone **188** ou em [cvv.org.br](https://cvv.org.br).
+(Ajustes → Crises de ansiedade) ou **puladas sem penalidade** pelo menu de pausa.
 
 ## Estrutura
 
